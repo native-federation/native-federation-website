@@ -12,14 +12,16 @@ Install the adapter, run `ng add` on every project that should participate in th
 npm i @angular-architects/native-federation -D
 ```
 
-> **Which package?** From **Angular 22** the adapter is back under its original name, `@angular-architects/native-federation` (22.x). If you are still on **Angular 20 or 21**, install `@angular-architects/native-federation-v4` instead — it is the exact same adapter, only the package name differs, so substitute `-v4` in every command and import on these pages. Pin the adapter to the same major as your Angular CLI.
+> **Which package?** From **Angular 22** the adapter is back under its original name, `@angular-architects/native-federation` (22.x). If you are still on **Angular 20 or 21**, install `@angular-architects/native-federation-v4` instead — it is the exact same adapter, only the package name differs, so substitute `-v4` in every command and import on these pages. Pin the adapter to the same major and minor as your Angular CLI: each adapter line supports one Angular minor, so 22.3.x needs Angular 22.3 and 21.2.x needs Angular 21.2.
 >
 > | Your Angular | Install |
 > | --- | --- |
 > | 22+ | `@angular-architects/native-federation` |
 > | 20 – 21 | `@angular-architects/native-federation-v4` |
 
-The package brings `@softarc/native-federation` (`~4.11.0`) and `@softarc/native-federation-orchestrator` (`^4.10.0`) as dependencies. The `ng add` step below adds `es-module-shims`, `@angular-devkit/build-angular` and `@softarc/native-federation-orchestrator` (as a devDependency) on top — nothing else to install up front.
+The package brings `@softarc/native-federation` (`~4.13.0`) and `@softarc/native-federation-orchestrator` (`^4.11.0`) as dependencies. The `ng add` step below adds `es-module-shims`, `@angular-devkit/build-angular` and `@softarc/native-federation-orchestrator` (as a devDependency) on top — nothing else to install up front.
+
+On the `-v4` package, `@angular/build` and `@angular-devkit/build-angular` are peer dependencies. Yarn doesn't install peers, so Yarn users add `@angular-devkit/build-angular` themselves, at the same version as their `@angular/build`.
 
 ## 2. Scaffold a Remote (Micro Frontend)
 

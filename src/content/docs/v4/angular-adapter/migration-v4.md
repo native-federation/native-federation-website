@@ -39,7 +39,7 @@ Update the packages:
   },
   "devDependencies": {
     "@angular-architects/native-federation": "~22.3.0",
-    "@softarc/native-federation-orchestrator": "^4.10.0"
+    "@softarc/native-federation-orchestrator": "^4.11.0"
   }
 }
 ```
