@@ -55,6 +55,6 @@ The adapter follows Angular's major versions: `22.0.x` targets Angular 22.0.x, `
 
 ## Prerequisites
 
-- **Angular CLI 16.1+** — the adapter targets the modern `@angular/build:application` builder. Older `browser-esbuild` projects must run the `appbuilder` migration first (see [Schematics](schematics.md)).
-- **Nx** — works out of the box; tested with both Angular CLI workspaces and Nx.
+- **Angular CLI** — the same major and minor as the adapter (Angular 22.3 for 22.3.x), on the `@angular/build:application` builder. Older `browser-esbuild` projects must run the `appbuilder` migration first (see [Schematics](schematics.md)).
+- **Nx** — 23.3.3 or later on Angular 22.3.
 - **ESM** — v4 is fully ESM. You can, but don't need to set `"type": "module"` in `package.json`; the federation config is loaded as `federation.config.mjs`, and the schematics generate it for you.
