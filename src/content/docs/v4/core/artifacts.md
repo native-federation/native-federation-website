@@ -88,13 +88,11 @@ It is purely informational: v4 runtimes ignore it, and a manifest without the ke
 
 A standards-compliant [import map](https://html.spec.whatwg.org/multipage/webappapis.html#import-maps) with one entry for every specifier `remoteEntry.json` publishes: shared externals, shared mappings and the chunks of every bundle, exposed and mapping bundles included. A host without the runtime can load an exposed module with this map alone. The orchestrator builds its own import map from `remoteEntry.json`.
 
-Every value is relative to the map itself (`"react": "./react.js"`), and so are the keys of its `integrity` block. A page that loads the map from another build's URL therefore resolves each file next to that map. This lets you deploy a set of shared libraries once and point every app at that build's map:
+Every path is relative to the map itself (`"react": "./react.js"`), so a page can load another build's map and resolve its files from there. This lets you deploy shared libraries once and point every app at that build's map:
 
 ```html
 <script type="importmap-shim" src="/shared-libraries/importmap.json"></script>
 ```
-
-If you post-process `importmap.json`, for example to prefix a CDN URL or look up a hash by file name, account for the `./` prefix.
 
 ## Chunks and internal splits
 

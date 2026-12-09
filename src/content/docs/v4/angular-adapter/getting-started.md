@@ -12,7 +12,7 @@ Install the adapter, run `ng add` on every project that should participate in th
 npm i @angular-architects/native-federation -D
 ```
 
-> **Which package?** From **Angular 22** the adapter is back under its original name, `@angular-architects/native-federation` (22.x). If you are still on **Angular 20 or 21**, install `@angular-architects/native-federation-v4` instead — it is the exact same adapter, only the package name differs, so substitute `-v4` in every command and import on these pages. Pin the adapter to the same major and minor as your Angular CLI: each adapter line supports one Angular minor, so 22.3.x needs Angular 22.3 and 21.2.x needs Angular 21.2.
+> **Which package?** From **Angular 22** the adapter is back under its original name, `@angular-architects/native-federation` (22.x). If you are still on **Angular 20 or 21**, install `@angular-architects/native-federation-v4` instead — it is the exact same adapter, only the package name differs, so substitute `-v4` in every command and import on these pages. Pin the adapter to the same major and minor as your Angular CLI (22.3.x for Angular 22.3).
 >
 > | Your Angular | Install |
 > | --- | --- |
