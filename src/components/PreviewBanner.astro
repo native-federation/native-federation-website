@@ -1,0 +1,16 @@
+---
+import { DEFAULT_VERSION, type Version } from '../data/nav';
+
+interface Props {
+	version: Version;
+}
+
+const { version } = Astro.props;
+---
+
+<div class="announcement announcement--preview" role="note">
+	<p>
+		<strong>{version} preview</strong><span class="announcement__extra">: these docs track a pre-release and may change before it ships.</span>
+		<a href={`/docs/${DEFAULT_VERSION}/getting-started/`}>Go to the current {DEFAULT_VERSION} docs&nbsp;→</a>
+	</p>
+</div>

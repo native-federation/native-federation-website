@@ -1,7 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import DocPage from '../../layouts/DocPage.astro';
-import { DEFAULT_VERSION, VERSION_ROOT, isVersion } from '../../data/nav';
+import { DEFAULT_VERSION, VERSIONS, isVersion, versionRoot, type Version } from '../../data/nav';
 
 export async function getStaticPaths() {
 	const docs = await getCollection('docs');
@@ -12,19 +12,23 @@ export async function getStaticPaths() {
 		const slash = entry.id.indexOf('/');
 		const version = entry.id.slice(0, slash);
 		const bareId = entry.id.slice(slash + 1);
-		const other = version === 'v4' ? 'v3' : 'v4';
-		// Land on the same page in the other tree when it exists there; the version root is
+		// Land on the same page in each other tree when it exists there; the version root is
 		// the fallback for pages that are exclusive to one version.
-		const counterpart = ids.has(`${other}/${bareId}`) ? `${other}/${bareId}` : `${other}/${VERSION_ROOT}`;
+		const versionUrls = Object.fromEntries(
+			VERSIONS.map((v) => {
+				const target = ids.has(`${v}/${bareId}`) ? bareId : versionRoot(v);
+				return [v, `/docs/${v}/${target}/`];
+			}),
+		) as Record<Version, string>;
 
 		return {
 			params: { slug: entry.id },
-			props: { entry, version, bareId, otherUrl: `/docs/${counterpart}/` },
+			props: { entry, version, bareId, versionUrls },
 		};
 	});
 }
 
-const { entry, version, bareId, otherUrl } = Astro.props;
+const { entry, version, bareId, versionUrls } = Astro.props;
 const { Content, headings, remarkPluginFrontmatter } = await render(entry);
 
 const SITE = 'https://native-federation.com';
@@ -54,7 +58,7 @@ const mdUrl = `${SITE}/docs/${relMd}`;
 	ogImage={OG_IMAGE}
 	version={isVersion(version) ? version : DEFAULT_VERSION}
 	activeDoc={bareId}
-	otherUrl={otherUrl}
+	versionUrls={versionUrls}
 	headings={headings}
 >
 	<Content />

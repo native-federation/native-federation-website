@@ -1340,6 +1340,16 @@ li code {
   padding: 10px 16px;
 }
 
+.announcement--preview {
+  background: var(--color-accent-light);
+  color: var(--color-text);
+}
+
+.announcement--preview strong,
+.announcement--preview a {
+  color: var(--color-text);
+}
+
 .announcement p {
   margin: 0;
   color: inherit;
