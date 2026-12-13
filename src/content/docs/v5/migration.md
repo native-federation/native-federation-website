@@ -8,7 +8,7 @@ This page takes a v4 (4.13) build to the v5 core preview. Every config form v5 r
 - **Adapter authors** wire core into a bundler, or call `federationBuilder` from a build script of their own: go to [For adapter authors](#adapter-authors).
 
 > [!WARNING]
-> v5 is a preview. Until a published adapter supports the v5 contract and Orchestrator 5 is out, stay on [v4](/docs/v4/core/) for production builds. See [Core → Preview status](core/index.md#preview-status).
+> v5 is a preview. Until a published adapter supports the v5 contract and Orchestrator 5 is out, stay on [v4](/docs/v4/core/) for production builds. See [Core → Preview status](core/index.md#preview-status). Hit a snag migrating? Report it in the [v5 feedback discussion](https://github.com/orgs/native-federation/discussions/261).
 
 ## <a id="before-you-start"></a> Before you start
 

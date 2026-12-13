@@ -8,9 +8,10 @@ interface Props {
 const { version } = Astro.props;
 ---
 
-<div class="announcement announcement--preview" role="note">
+<div class="announcement" role="note">
 	<p>
 		<strong>{version} preview</strong><span class="announcement__extra">: these docs track a pre-release and may change before it ships.</span>
-		<a href={`/docs/${DEFAULT_VERSION}/getting-started/`}>Go to the current {DEFAULT_VERSION} docs&nbsp;→</a>
+		<a href="https://github.com/orgs/native-federation/discussions/261">Share your feedback&nbsp;→</a>
+		<a href={`/docs/${DEFAULT_VERSION}/getting-started/`}>Current {DEFAULT_VERSION} docs</a>
 	</p>
 </div>
