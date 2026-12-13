@@ -1,6 +1,5 @@
 import type { NavSection } from './nav';
 
-// v5 is a preview of core only; the other packages are still documented in the v4 tree.
 export const navV5: NavSection[] = [
 	{
 		section: 'Core',
@@ -18,20 +17,11 @@ export const navV5: NavSection[] = [
 		],
 	},
 	{
-		section: 'For adapter authors',
+		section: 'Custom adapter',
 		items: [
 			{ label: 'Build Process', id: 'core/build-process' },
 			{ label: 'Build Adapters', id: 'core/build-adapters' },
 			{ label: 'API Reference', id: 'core/api-reference' },
-		],
-	},
-	{
-		section: 'Other packages (v4 docs)',
-		items: [
-			{ label: 'Orchestrator (v4) ↗', id: 'orchestrator', href: '/docs/v4/orchestrator/' },
-			{ label: 'Angular Adapter (v4) ↗', id: 'angular-adapter', href: '/docs/v4/angular-adapter/' },
-			{ label: 'esbuild Adapter (v4) ↗', id: 'adapters/esbuild', href: '/docs/v4/adapters/esbuild/' },
-			{ label: 'Communication (v4) ↗', id: 'communication', href: '/docs/v4/communication/' },
 		],
 	},
 ];
