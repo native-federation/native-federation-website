@@ -4,7 +4,7 @@
 
 This page sets up the core builder directly: install the package, write a federation config, and wrap your build script with the three `federationBuilder` calls.
 
-Today the preview lets you migrate a config and run a build. No published adapter or Orchestrator supports v5 yet, so the output can't run in a browser. For an app you ship, use the [v4 Getting Started](/docs/v4/core/getting-started/).
+Right now only core is in the v5 preview; the adapters and the Orchestrator will follow soon. Until then, use the [v4 Getting Started](/docs/v4/core/getting-started/) for your apps.
 
 > **Note:** This page is for wiring core into a custom stack or writing an adapter. An app built with Angular or esbuild normally uses the matching adapter, which runs these steps for you once it supports v5.
 

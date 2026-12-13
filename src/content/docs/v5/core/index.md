@@ -5,9 +5,9 @@
 <a id="preview-status"></a>
 
 > [!WARNING]
-> v5 is a preview of the core builder (`5.0.0-next.3`). You can migrate a config and run a build with it today. No published adapter (Angular, esbuild) or Orchestrator supports it yet, so nothing can load its output in a browser. **For anything you ship, use [v4](/docs/v4/core/).**
+> Right now only core (`5.0.0-next.3`) is in the v5 preview. The adapters and the Orchestrator will follow soon; until then, use [v4](/docs/v4/core/) for your apps.
 >
-> Tried it? Share what works and what doesn't in the [v5 feedback discussion](https://github.com/orgs/native-federation/discussions/261).
+> Tried it? Share your feedback in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
 
 Trying it out? Pin that exact version, without `^`, `~` or the `next` tag, because later prereleases may still change the contract. Coming from v4? The [Migration from v4](../migration.md) page maps every removed form to its replacement.
 
