@@ -43,6 +43,7 @@ export default defineConfig({
 		}),
 		sitemap({
 			// Only the versioned docs URLs are canonical; the unversioned ones are redirect stubs.
+			// Preview versions (v5) are noindex, so they stay out of the sitemap too.
 			filter: (page) => !/\/docs\//.test(page) || /\/docs\/v[34]\//.test(page),
 		}),
 		rawMdPassthrough(),

@@ -1,0 +1,17 @@
+---
+import { DEFAULT_VERSION, type Version } from '../data/nav';
+
+interface Props {
+	version: Version;
+}
+
+const { version } = Astro.props;
+---
+
+<div class="announcement" role="note">
+	<p>
+		<strong>{version} preview</strong><span class="announcement__extra">: these docs track a pre-release and may change before it ships.</span>
+		<a href="https://github.com/orgs/native-federation/discussions/261">Share your feedback&nbsp;→</a>
+		<a href={`/docs/${DEFAULT_VERSION}/getting-started/`}>Current {DEFAULT_VERSION} docs</a>
+	</p>
+</div>

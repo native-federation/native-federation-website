@@ -24,6 +24,11 @@ const LAYERS_V3 = `The v3 ecosystem is split into three layers:
 The v4 **Orchestrator** (\`@softarc/native-federation-orchestrator\`) reads the same \`remoteEntry.json\` contract and can be opted into on v3; its reference lives in the v4 tree.`;
 
 const HEADERS: Record<Version, string> = {
+	v5: `# Native Federation (v5 — preview)
+
+${INTRO}
+
+This index covers the **v5 preview** of the core package (\`@softarc/native-federation\`) only. It tracks a pre-release and may change before it ships. The current documentation is indexed at ${SITE}/llms.txt.`,
 	v4: `# Native Federation (v4)
 
 ${INTRO}
@@ -115,6 +120,21 @@ const DESCRIPTIONS: Record<string, string> = {
 
 // Ids whose page means something different per version. Consulted before DESCRIPTIONS.
 const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
+	v5: {
+		migration: 'upgrade a v4 build to the v5 core: every removed config form with its replacement, and the adapter contract changes',
+		core: 'preview status, why v5, and what the core package does',
+		'core/getting-started': 'install the preview, a minimal config, and the build script with the TypeScript providers',
+		'core/configuration': 'every top-level field on `withNativeFederation`',
+		'core/sharing': '`fromPackageJson`, per-package options, custom entries, pools, chunks and preloading',
+		'core/shared-mappings': 'sharing monorepo libraries: `fromTsConfig`, mapping packages, versions and the hand-written `sharedMappings` object',
+		'core/publishing': 'the import walk, `secondaries` and the bare-import check',
+		'core/versions': '`requiredVersion`, floored ranges, version overrides and the build-time version check',
+		'core/build-process': 'the `federationBuilder` lifecycle, `NFAdapterOptions` and watch mode',
+		'core/caching': 'how built shared bundles are cached, the cache key and resetting it',
+		'core/build-adapters': 'the `NFBuildAdapter` contract: `NFBundleOptions`, `NFBundleResult` and `sharedCacheKey`',
+		'core/artifacts': 'the v5 `remoteEntry.json` format, the import map and file names',
+		'core/api-reference': 'the exports of the main, /config, /domain, /typescript and /internal entry points',
+	},
 	v3: {
 		runtime: '`@softarc/native-federation-runtime` — v3\'s default host runtime',
 		'runtime/getting-started': 'install, es-module-shims, the bootstrap split, first remote',
@@ -151,8 +171,9 @@ export async function buildLlmsTxt(version: Version): Promise<string> {
 				const description = VERSION_DESCRIPTIONS[version]?.[item.id] ?? DESCRIPTIONS[item.id];
 				return `- [${item.label}](${url})${description ? `: ${description}` : ''}`;
 			});
-		return `## ${group.section}\n\n${lines.join('\n')}`;
+		// A section of only cross-version pointers has nothing to index here.
+		return lines.length ? `## ${group.section}\n\n${lines.join('\n')}` : '';
 	});
 
-	return `${HEADERS[version]}\n\n${sections.join('\n\n')}\n`;
+	return `${HEADERS[version]}\n\n${sections.filter(Boolean).join('\n\n')}\n`;
 }

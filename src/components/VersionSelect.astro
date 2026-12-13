@@ -1,16 +1,15 @@
 ---
-import { VERSIONS, type Version } from '../data/nav';
+import { VERSIONS, VERSION_LABELS, type Version } from '../data/nav';
 
 interface Props {
 	version: Version;
-	/** Where the non-current version's option navigates to. */
-	otherUrl: string;
+	/** Where each version's option navigates to. */
+	versionUrls: Record<Version, string>;
 	/** Distinguishes the desktop sidebar copy from the mobile-nav one. */
 	id: string;
 }
 
-const { version, otherUrl, id } = Astro.props;
-const LABELS: Record<Version, string> = { v4: 'v4 (current)', v3: 'v3' };
+const { version, versionUrls, id } = Astro.props;
 ---
 
 <div class="version-select">
@@ -18,8 +17,8 @@ const LABELS: Record<Version, string> = { v4: 'v4 (current)', v3: 'v3' };
 	<select class="version-select__control" id={id} data-version-select>
 		{
 			VERSIONS.map((v) => (
-				<option value={v === version ? '' : otherUrl} selected={v === version}>
-					{LABELS[v]}
+				<option value={v === version ? '' : versionUrls[v]} selected={v === version}>
+					{VERSION_LABELS[v]}
 				</option>
 			))
 		}
