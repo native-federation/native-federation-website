@@ -81,6 +81,8 @@ Candidates for deduplication. The resolver pools them by `shareScope` and picks 
 
 Never shared. Every remote gets its own copy in its own scope entry — no resolution needed, no interference with other remotes.
 
+Each copy keeps its own URL, so the browser downloads it once per remote, even when the files are byte-identical — that is what gives each remote its own instance. One download for isolated instances is only possible in shim mode, with an es-module-shims `source` hook that serves identical files (for example keyed on their `integrity` value) from one fetch. The hook must return the requested URL, or the remote resolves its imports in another remote's scope and shares its instance.
+
 ## <a id="secondary-entrypoints"></a> Secondary entrypoints — the `entries` map
 
 A package can expose more than one import specifier: a primary entrypoint (`@angular/core`) and one or more secondary entrypoints (`@angular/core/testing`, `@angular/core/rxjs-interop`, …). With [`denseExternals`](../core/configuration.md#feature-flags) on, the core groups these under a single `DenseSharedInfo`, replacing the flat `outFileName` with an `entries` map from each specifier to its output file:
@@ -121,7 +123,7 @@ A served file binds its bare imports through the scope of the build that serves 
 
 ### <a id="preferring-a-dev-build-while-debugging"></a> Preferring a dev build while debugging
 
-In development, a statically served remote can win over the one you are working on, for instance on the name when both ship the same version, so a library edit never shows up. With [`profile.enableDebugging`](configuration.md#profile) on, `initFederation` ranks a **dev** copy right after the host when it picks which copy of a version serves it: host > dev > cached > widest coverage > name. A copy is dev when its `remoteEntry.json` marks the external with `dev`, which a build in dev mode does.
+In development, a statically served remote can win over the one you are working on, for instance on the name when both ship the same version, so a library edit never shows up. With [`devtools.preferDevBuilds`](configuration.md#devtools) on (`profile.enableDebugging` before 4.11.0, now deprecated), `initFederation` ranks a **dev** copy right after the host when it picks which copy of a version serves it: host > dev > cached > widest coverage > name. A copy is dev when its `remoteEntry.json` marks the external with `dev`, which a build in dev mode does.
 
 - Dev means built in dev mode, not served live: an `ng build -c development` served statically counts too. Two dev copies rank on the usual rules.
 - The rule applies to page-load init only. A runtime load (`initRemoteEntry`) and pooling keep the usual order, so a committed copy is never displaced, and the host still always wins.

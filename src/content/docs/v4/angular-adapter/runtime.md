@@ -71,7 +71,7 @@ The second argument is `NgNFOptions` — the orchestrator's full [`NFOptions`](.
 | Option     | Type      | Default | Description                                                                                                                                                                                   |
 | ---------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shimMode` | `boolean` | `true`  | Selects `useShimImportMap({ shimMode: true })` or, when `false`, `useDefaultImportMap()` for native import maps. Must match the builder's [`esmsInitOptions`](builder.md#native-import-maps). |
-| `cacheTag` | `string`  | —       | **Deprecated.** Pass it on `hostRemoteEntry` instead: `hostRemoteEntry: { url: './remoteEntry.json', cacheTag: '…' }`.                                                                        |
+| `cacheTag` | `string`  | —       | Appended as `?cacheTag=<value>` to every `remoteEntry.json` request, the host's included. An explicit [`profile.cacheTag`](../orchestrator/configuration.md#profile) wins for the remotes, an explicit `hostRemoteEntry.cacheTag` for the host. Use a URL-safe value: it isn't encoded. _Changed in 22.3.2:_ no longer deprecated, and applies to every remote instead of only the host. |
 
 Everything else is handed straight to the orchestrator and overrides the adapter's defaults, so options like `logLevel`, `sse`, `logger`, `storage` and `hostRemoteEntry` are set exactly as they are documented for the orchestrator:
 
@@ -79,9 +79,11 @@ Everything else is handed straight to the orchestrator and overrides the adapter
 initFederation("federation.manifest.json", {
   sse: true,
   logLevel: "info",
-  hostRemoteEntry: { url: "./remoteEntry.json", cacheTag: BUILD_HASH },
+  cacheTag: BUILD_HASH,
 });
 ```
+
+To tag only the host's own entry, as `cacheTag` did before 22.3.2 — for example when remotes sit behind signed URLs or a CDN that rejects unknown query parameters — pass it on `hostRemoteEntry` instead: `hostRemoteEntry: { url: "./remoteEntry.json", cacheTag: BUILD_HASH }`. Or keep `cacheTag` and opt the remotes out with `profile: { cacheTag: "" }`.
 
 > **Note:** Older adapter releases took a narrow, adapter-only options type with a `logging` key. It is now called `logLevel`, like everywhere else in the orchestrator, and it is no longer forced to `'debug'` — leave it out and the orchestrator's own default applies.
 

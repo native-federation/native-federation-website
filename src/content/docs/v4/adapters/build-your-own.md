@@ -85,7 +85,7 @@ The source-code phases (the last two families) are special: the core keeps their
 
 ## 4. What `build()` must return
 
-Every emitted file — entry, chunk, `.map`, assets such as an extracted `.css` — goes into the returned `NFBuildAdapterResult[]` with an _absolute_ `fileName`, on every rebuild too, not only the files that changed. Don't try to filter chunks or sourcemaps yourself: the core hashes, scans and lists exactly what you return ([`federationBuilder.outputFiles`](../core/build-process.md#accessors-on-federationbuilder)), so a file left out goes unchecked.
+Every emitted file — entry, chunk, `.map`, assets such as an extracted `.css` — goes into the returned `NFBuildAdapterResult[]` with an _absolute_ `fileName`, on every rebuild too, not only the files that changed. Don't try to filter chunks or sourcemaps yourself: the core hashes, scans and lists exactly what you return ([`outputFiles`](../core/build-process.md#builder-accessors) on the builder), so a file left out goes unchecked.
 
 Write every file flat into `outdir`. The core knows each file by its base name there, so one written into a subfolder fails the build as missing.
 
@@ -109,7 +109,7 @@ If `opts.signal` aborts:
 ## 5. `dispose()` semantics
 
 - `dispose(name)` — close a single phase's context. Called at the end of every externals phase.
-- `dispose()` with no argument — shut everything down. Called from `federationBuilder.close()` or the equivalent in your builder. If your bundler has a daemon (like esbuild), stop it here.
+- `dispose()` with no argument — shut everything down. Called from `builder.close()` or the equivalent in your builder. If your bundler has a daemon (like esbuild), stop it here.
 
 ## 6. The bundler cache
 
@@ -332,7 +332,7 @@ Simplest case — you just want the federation artifacts written once:
 import { federationBuilder } from '@softarc/native-federation';
 import { createMyAdapter } from './my-adapter';
 
-await federationBuilder.init({
+const builder = await federationBuilder.init({
   options: {
     workspaceRoot: process.cwd(),
     outputPath: 'dist/mfe1',
@@ -342,16 +342,18 @@ await federationBuilder.init({
   adapter: createMyAdapter(),
 });
 
-// Build the app itself with federationBuilder.externals marked external.
-await myAppBundler.build({ external: federationBuilder.externals });
+// Build the app itself with builder.externals marked external.
+await myAppBundler.build({ external: builder.externals });
 
-await federationBuilder.build();
-await federationBuilder.close();
+await builder.build();
+await builder.close();
 ```
 
 ## 14. Wiring it into a watch-mode builder
 
 If you want the same ergonomics as `runEsBuildBuilder` — a single call that runs the initial build, wires up the watcher and rebuild queue, and returns a `close()` handle — this is the shape to copy. Everything imported from `@softarc/native-federation/internal` is shipped specifically for adapter authors.
+
+The example drives the low-level API, deprecated since core 4.14.0, because it keeps the cache in a folder of its own and shares a `bundlerCache` with the watcher. Without those needs, `federationBuilder.init()` and `builder.build({ modifiedFiles, signal })` run the same rebuild loop.
 
 ```ts
 import {

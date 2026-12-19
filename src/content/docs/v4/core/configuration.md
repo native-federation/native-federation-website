@@ -9,6 +9,7 @@ Every host and remote declares a `federation.config.js` that is passed to `withN
 - [The `withNativeFederation` helper](#the-withnativefederation-helper)
 - [Top-level options](#top-level-options)
 - [name](#name)
+- [version](#version)
 - [exposes](#exposes)
 - [shared & share helpers](#shared--the-share-helpers)
 - [sharedMappings](#sharedmappings)
@@ -24,12 +25,12 @@ Every host and remote declares a `federation.config.js` that is passed to `withN
 The helper normalizes your config — it applies defaults, resolves the skip list, reads mapped paths from your `tsconfig`, and returns a `NormalizedFederationConfig` for the builder to consume:
 
 ```js
-import { withNativeFederation, shareAll } from '@softarc/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
 
 export default withNativeFederation({
   name: 'shell',
   exposes: { /* ... */ },
-  shared: { ...shareAll({ singleton: true, strictVersion: true, requiredVersion: 'auto' }) },
+  shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' }),
 });
 ```
 
@@ -38,6 +39,7 @@ export default withNativeFederation({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | `''` | The remote's name. Used as the key in the host manifest and in the generated `remoteEntry.json`. |
+| `version` | `'auto' \| string` | — | The app's own version, written to `remoteEntry.json`. See [version](#version). _Added in 4.14.0._ |
 | `exposes` | `Record<string, string \| { file, element? }>` | `{}` | Map of public keys (e.g. `'./component'`) to file paths. Every entry becomes a module a host can load via `loadRemoteModule`. A value can be a path string or an object with an explicit `file` and an optional `element` tag name. |
 | `shared` | `SharedExternalsConfig` | *all deps* | Packages to share between host and remotes. If omitted, the core shares every dependency found in `package.json` with sensible defaults. See [Sharing Dependencies](sharing.md). |
 | `sharedMappings` | `Array<string \| [string[], ExternalConfig]>` | all `tsconfig` paths | Paths mapped in your `tsconfig` that should be treated as shared (monorepo-internal libraries). Entries are matched as **patterns**, and each can carry its own `ExternalConfig`. |
@@ -55,6 +57,24 @@ The remote's stable identifier. It is written into `remoteEntry.json`, used as t
 Use npm-style names: `'mfe1'`, `'@org/mfe1'`, or `'team/mfe1'`. Stick to one remote per team or bounded context — that's the grain the mental model is designed for.
 
 > **Note:** If `name` is missing or empty, the build logs a warning and falls back to `'shell'` for the cache folder — which will collide with other nameless projects in the same workspace.
+
+## version
+
+_Added in 4.14.0._ The version of the app itself, written as a top-level `version` field in `remoteEntry.json`, right after `name`. Pass a string, or `'auto'` to read the `version` from the project's `package.json` (the same file `requiredVersion: 'auto'` reads):
+
+```js
+export default withNativeFederation({
+  name: 'mfe1',
+  version: 'auto',
+  shared: fromPackageJson(),
+});
+```
+
+```json
+{ "$version": "v4", "name": "mfe1", "version": "1.4.0", "exposes": [ ... ], "shared": [ ... ] }
+```
+
+Leave it out and the field is omitted. With `'auto'` and no `version` in `package.json`, the build warns and omits the field. Don't confuse it with `$version`, which marks the format of `remoteEntry.json` itself.
 
 ## exposes
 
@@ -100,7 +120,7 @@ exposes: {
 
 ## shared & the share helpers
 
-The `shared` object lists every npm package that should be extracted into its own ESM bundle and reused between host and remotes. Share the dependencies in your `package.json` with the `fromPackageJson` builder (recommended) or the older `shareAll` helper. If the property is omitted, `withNativeFederation` falls back to the equivalent of `fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto', platform: 'browser' })`.
+The `shared` object lists every npm package that should be extracted into its own ESM bundle and reused between host and remotes. Share the dependencies in your `package.json` with the `fromPackageJson` builder. If the property is omitted, `withNativeFederation` falls back to the equivalent of `fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto', platform: 'browser' })`.
 
 ```js
 import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
@@ -114,7 +134,7 @@ export default withNativeFederation({
 
 Without arguments, `fromPackageJson()` shares every dependency with `singleton`, `strictVersion`, `requiredVersion: 'auto'` and `build: 'package'`. A base config you pass replaces that default instead of merging into it.
 
-`fromPackageJson` returns a fluent builder (`.only()`, `.skip()`, `.override()`, `.patch()`) that you pass to `shared` as is; `shareAll` is the older object-spread equivalent. To hand-pick packages, select them with `.only([...])` and give any of them a config of their own with `.override({...})`. The `share` helper and the builder's `.get()` are deprecated. Both builders are covered in full on [Sharing Dependencies](sharing.md).
+`fromPackageJson` returns a fluent builder (`.only()`, `.skip()`, `.override()`, `.patch()`) that you pass to `shared` as is. To hand-pick packages, select them with `.only([...])` and give any of them a config of their own with `.override({...})`. The older `shareAll` and `share` helpers and the builder's `.get()` are deprecated (`shareAll` since 4.14.0). The builder is covered in full on [Sharing Dependencies](sharing.md).
 
 Every per-package option (`singleton`, `strictVersion`, `requiredVersion`, `includeSecondaries`, `build`, `chunks`, `platform`, `shareScope`, `pool`, `preload`) is documented on [Sharing Dependencies](sharing.md).
 
@@ -122,33 +142,24 @@ Every per-package option (`singleton`, `strictVersion`, `requiredVersion`, `incl
 
 An explicit empty object (`shared: {}`) means **share nothing**: the bundler inlines every dependency into the remote, which lets esbuild aggressively tree-shake — great for a single MFE in isolation, bad when you have many remotes pulling in the same libraries independently.
 
-### `shareAll` with overrides
+### Per-package overrides
 
-`shareAll` walks your `package.json`'s `dependencies` and applies the same defaults to every one. The second argument lets you deviate for specific packages without rewriting the whole thing:
+`fromPackageJson` applies the same defaults to every dependency in your `package.json`. `.patch()` merges extra options into some of them; `.override()` gives a package a complete config of its own:
 
 ```js
-shared: {
-  ...shareAll(
-    { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    {
-      overrides: {
-        '@angular/core': {
-          singleton: true,
-          strictVersion: true,
-          requiredVersion: 'auto',
-          includeSecondaries: { keepAll: true },
-        },
-        'rxjs': {
-          singleton: true,
-          strictVersion: true,
-          requiredVersion: 'auto',
-          includeSecondaries: { resolveGlob: true },
-        },
-      },
-    }
-  ),
-}
+shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' })
+  .patch(['@angular/core'], { includeSecondaries: { keepAll: true } })
+  .override({
+    rxjs: {
+      singleton: true,
+      strictVersion: true,
+      requiredVersion: 'auto',
+      includeSecondaries: { resolveGlob: true },
+    },
+  }),
 ```
+
+> **Deprecated:** `shareAll(cfg, { overrides })` still works, but is deprecated since 4.14.0. Pass `fromPackageJson(cfg)` as `shared` and use `.skip()` and `.override()` in place of its options.
 
 ## sharedMappings
 
@@ -178,6 +189,7 @@ Notes:
 - A `paths` target may be a file, a folder (its index file is the entry point) or a file without its extension (`./libs/ui/index`), which is resolved like a module import.
 - Without one, mapped paths come from the workspace root tsconfig — `tsconfig.base.json` if present, otherwise `tsconfig.json`.
 - A remote without any tsconfig builds with no shared mappings. The unused-dependency scan still needs a tsconfig, so such a remote that shares packages also sets [`ignoreUnusedDeps: false`](#feature-flags).
+- A library that is both a `shared` package and a shared mapping is published once, as the mapping. The build drops it from `shared` and warns; remove it from `shared` (`fromPackageJson(...).skip([...])`) to silence the warning. Only the exact name counts. _Since 4.14.0._
 - Name mappings like npm packages: `package` or `@company/package`, lowercase. A published mapping with another name warns once per package, unless a [package declaration](#declaring-mapping-packages) covers it. Subpaths and wildcards (`@company/package/*`) are fine, but they belong to the package their name implies: `build: 'package'`, pruning and `denseExternals` group them under it. To draw the package boundaries yourself, [declare the packages](#declaring-mapping-packages).
 
 ### Per-mapping configuration
@@ -246,7 +258,7 @@ export default withNativeFederation({
 });
 ```
 
-- **`.only(patterns)`** — narrow the selection. Repeated calls add to it; omit it to select every mapped path, the same default as omitting `sharedMappings`. `.filter()` is the same method under its older name.
+- **`.only(patterns)`** — narrow the selection. Repeated calls add to it; omit it to select every mapped path, the same default as omitting `sharedMappings`. `.filter()` is the same method under its older name, deprecated since 4.14.0.
 - **`.patch(patterns, cfg)`** — annotate a subset. It never *widens* the selection: patching a pattern that `.only()` excluded is ignored with a warning.
 - **`.package(prefix, cfg?)`** — declare a package boundary. See [Declaring mapping packages](#declaring-mapping-packages).
 - **`.get()`** — materialize the `sharedMappings` array. It is optional: `sharedMappings` also accepts the builder itself.
@@ -368,22 +380,8 @@ By default, large shared packages are split into chunks that load on demand. Tog
 chunks: false,
 
 // disable only for one package (requires build: 'package')
-shared: {
-  ...shareAll(
-    { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    {
-      overrides: {
-        'large-lib': {
-          singleton: true,
-          strictVersion: true,
-          requiredVersion: 'auto',
-          chunks: false,
-          build: 'package',
-        },
-      },
-    }
-  ),
-},
+shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' })
+  .patch(['large-lib'], { chunks: false, build: 'package' }),
 ```
 
 > **Note:** Per-package `chunks` only applies when the package has a bundle of its own — `build: 'package'`, `'separate'` or `'pool'`. Default-mode externals share one build step and take the global `chunks`; one that sets a different value logs a warning. Entries built in one bundle that set different values also warn, and the first one listed in `shared` wins.
@@ -429,7 +427,7 @@ All feature flags live under `features` on the config. `ignoreUnusedDeps`, `mapp
 | `denseExternals` | `false` | Groups all entrypoints of a shared external (primary import, secondaries and shared mappings) under a single object with an `entries` map in `remoteEntry.json`, instead of one flat entry per entrypoint. Opt-in and backward compatible. See [Dense Externals](sharing.md#dense-externals). |
 | `mappingVersion` | `true` | Emits a real semver for every shared mapped path (monorepo-internal library) — picked up from the nearest `package.json` walking up from the entry file to the workspace root. Also sets `requiredVersion: '~<version>'` and `strictVersion: true` on the resulting shared entry, so version mismatches across remotes are detected at runtime. The `~` is a default a per-mapping [`requiredVersion`](#per-mapping-configuration) can replace. Set to `false` to fall back to the unversioned `version: ''` shape. |
 | `integrityHashes` | `false` | Emit SRI hashes for every shared external, exposed module and chunk under a top-level `integrity` map in `remoteEntry.json`. The orchestrator copies these onto the import map so the browser (or `es-module-shims`) can verify each module before executing it. See [Subresource Integrity](../orchestrator/security.md#subresource-integrity). |
-| `synthesizeCjsExports` | `true` | For a shared external that is CommonJS, `require()`s it at build time, enumerates its runtime named exports and bundles a synthetic ESM entry that re-exports them. See [CommonJS externals](sharing.md#commonjs-externals). |
+| `synthesizeCjsExports` | `true` | For a shared external that is CommonJS, `require()`s it at build time, enumerates its runtime named exports and bundles a synthetic ESM entry that re-exports them. See [CommonJS externals](sharing.md#commonjs-externals). _Deprecated in 4.14.0:_ leave it out. If you set `false`, check that your packages build with it on. |
 | `strictImports` | `false` | Fails the build, instead of warning, on a bare import that `remoteEntry.json` doesn't declare. See [Unresolvable bare imports](#unresolvable-bare-imports). |
 
 ### When to leave `ignoreUnusedDeps` on (and when to override it)
@@ -459,13 +457,11 @@ To fix a finding, share the missing entry point (`includeSecondaries: { keepAll:
 ### Share everything the root `package.json` declares
 
 ```js
-shared: {
-  ...shareAll({
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: 'auto',
-  }),
-},
+shared: fromPackageJson({
+  singleton: true,
+  strictVersion: true,
+  requiredVersion: 'auto',
+}),
 skip: [
   'rxjs/ajax',
   'rxjs/fetch',
@@ -505,22 +501,8 @@ features: { ignoreUnusedDeps: true },
 ### Isolate one package with its own chunking strategy
 
 ```js
-shared: {
-  ...shareAll(
-    { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    {
-      overrides: {
-        'very-large-lib': {
-          singleton: true,
-          strictVersion: true,
-          requiredVersion: 'auto',
-          build: 'package',
-          chunks: false,
-        },
-      },
-    }
-  ),
-},
+shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' })
+  .patch(['very-large-lib'], { build: 'package', chunks: false }),
 ```
 
 ### A minimal remote with no sharing (smallest possible bundle)
@@ -537,23 +519,22 @@ export default withNativeFederation({
 ## Full Example
 
 ```js
-import { withNativeFederation, shareAll } from '@softarc/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
 
 export default withNativeFederation({
   name: 'shell',
+  version: 'auto',
 
   exposes: {
     './header': './shell/header',
   },
 
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: 'auto',
-      includeSecondaries: false,
-    }),
-  },
+  shared: fromPackageJson({
+    singleton: true,
+    strictVersion: true,
+    requiredVersion: 'auto',
+    includeSecondaries: false,
+  }),
 
   skip: [
     'rxjs/ajax',

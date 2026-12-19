@@ -81,18 +81,22 @@ Rebuild outcomes:
 
 ## Lower-Level API — `createEsBuildAdapter`
 
-If you drive `buildForFederation` / `rebuildForFederation` yourself (e.g. integrating with a custom dev server or another build tool's lifecycle), skip `runEsBuildBuilder` and construct just the adapter:
+If you drive the core build yourself (e.g. integrating with a custom dev server or another build tool's lifecycle), skip `runEsBuildBuilder` and construct just the adapter:
 
 ```ts
 import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
-import { setBuildAdapter, buildForFederation } from '@softarc/native-federation';
+import { federationBuilder } from '@softarc/native-federation';
 
-const adapter = createEsBuildAdapter({ plugins: [] }, { workspaceRoot: process.cwd() });
-setBuildAdapter(adapter);
+const builder = await federationBuilder.init({
+  options: { workspaceRoot: process.cwd(), outputPath: 'dist/mfe1', federationConfig: 'mfe1/federation.config.js' },
+  adapter: createEsBuildAdapter({ plugins: [] }, { workspaceRoot: process.cwd() }),
+});
 
-await buildForFederation(config, normalizedOptions, externals);
-await adapter.dispose();
+await builder.build();
+await builder.close();
 ```
+
+`setBuildAdapter` with `buildForFederation` / `rebuildForFederation` still works, but is deprecated since core 4.14.0. See [Build Process](../../core/build-process.md).
 
 The first argument is the [`EsBuildAdapterConfig`](configuration.md). The optional second argument takes `workspaceRoot`, the directory esbuild runs from; it defaults to the working directory. `runEsBuildBuilder` passes its own `workspaceRoot` here.
 

@@ -42,7 +42,7 @@ The simplest integration uses the pre-built `quickstart.mjs` runtime and a decla
     </script>
 
     <!-- Include the orchestrator -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.10.0/quickstart.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/quickstart.mjs"></script>
   </head>
   <body>
     <my-header></my-header>
@@ -92,7 +92,7 @@ Native DOM events are fire-and-forget: a listener attached after the event fires
     <title>My Application</title>
 
     <!-- 1. Init the registry BEFORE any consumers -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.10.0/init-registry.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/init-registry.mjs"></script>
 
     <!-- 2. Manifest -->
     <script type="application/json" id="mfe-manifest">
@@ -111,7 +111,7 @@ Native DOM events are fire-and-forget: a listener attached after the event fires
     </script>
 
     <!-- 4. The orchestrator -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.10.0/quickstart.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/quickstart.mjs"></script>
   </head>
   <body>
     <my-header></my-header>

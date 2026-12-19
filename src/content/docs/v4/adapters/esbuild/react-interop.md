@@ -1,6 +1,6 @@
 # React & CommonJS Interop
 
-> CommonJS interop for the esbuild adapter — the CommonJS plugin, how React is bundled, shareAll overrides and the Shadow-DOM custom-element pattern.
+> CommonJS interop for the esbuild adapter — the CommonJS plugin, how React is bundled, sharing React and the Shadow-DOM custom-element pattern.
 
 React still ships as CommonJS, and so do many other libraries you share. The esbuild adapter handles this for every build, so a React remote needs no framework preset or extra configuration. This page explains what the adapter does for CommonJS packages, the `shareAll` overrides React needs, `REACT_SKIP_LIST`, and the Shadow-DOM custom-element pattern.
 
@@ -18,34 +18,18 @@ If an older build script still passes `reactFrameworkPlugin()` in [`frameworks`]
 
 To point a CommonJS library at a different file, use [`fileReplacements`](configuration.md#filereplacements).
 
-## `shareAll` Overrides
+## Sharing React
 
 On the core side, `react` and `react-dom` need to be shared as singletons with their _secondary_ entry points kept together. This is what ensures `react-dom/client` resolves to the same React as `react` itself on every host and every remote:
 
 ```ts
-shared: {
-  ...shareAll({
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: "auto",
-  }, {
-    skipList: REACT_SKIP_LIST,
-    overrides: {
-      "react": {
-        singleton: true,
-        strictVersion: true,
-        requiredVersion: "auto",
-        includeSecondaries: { keepAll: true }
-      },
-      "react-dom": {
-        singleton: true,
-        strictVersion: true,
-        requiredVersion: "auto",
-        includeSecondaries: { keepAll: true }
-      }
-    }
-  }),
-}
+shared: fromPackageJson({
+  singleton: true,
+  strictVersion: true,
+  requiredVersion: "auto",
+})
+  .skip(REACT_SKIP_LIST)
+  .patch(["react", "react-dom"], { includeSecondaries: { keepAll: true } }),
 ```
 
 `includeSecondaries: { keepAll: true }` is the important part — without it, submodules like `react-dom/client` are dropped from the shared set and load a second React copy, which breaks hooks across the federation boundary.
@@ -66,7 +50,7 @@ import { REACT_SKIP_LIST } from '@softarc/native-federation-esbuild/frameworks/r
 ]
 ```
 
-Pass it as `skipList` to `shareAll` (as above), to `share`, or to `fromPackageJson(...).skip(...)`. Extend it with your own entries the same way — `[...REACT_SKIP_LIST, /^@my-org\/internal/]`. See [Skip Lists](configuration.md#skip-lists) for `ESBUILD_SKIP_LIST`, the base it builds on.
+Pass it to `fromPackageJson(...).skip(...)` (as above), or as `skipList` to the deprecated `shareAll` / `share`. Extend it with your own entries the same way — `[...REACT_SKIP_LIST, /^@my-org\/internal/]`. See [Skip Lists](configuration.md#skip-lists) for `ESBUILD_SKIP_LIST`, the base it builds on.
 
 (If you actually want SSR, set up a separate build with `platform: 'node'` — but that is out of scope for the browser remote.)
 
@@ -112,5 +96,5 @@ The entry point in your `federation.config.js`'s `exposes` map points at this fi
 ## Checklist
 
 - Share `react` and `react-dom` as _singletons_ with `includeSecondaries: { keepAll: true }`.
-- Pass `REACT_SKIP_LIST` as the `skipList` of `shareAll` / `share`.
+- Pass `REACT_SKIP_LIST` to `fromPackageJson(...).skip(...)`.
 - Expose a custom element with Shadow DOM so the remote is drop-in on any host.

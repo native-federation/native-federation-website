@@ -2,14 +2,14 @@
 
 > The federationBuilder lifecycle — init, build and close — plus watch-mode rebuilds, caching and build notifications.
 
-The `federationBuilder` object is the entry point for the core build. It wraps the underlying steps (normalize config, compute externals, bundle shared and exposed modules, write artifacts) behind three methods: `init`, `build`, `close`.
+The `federationBuilder` object is the entry point for the core build. It wraps the underlying steps (normalize config, compute externals, bundle shared and exposed modules, write artifacts) behind `federationBuilder.init()`, which resolves to a builder with two methods: `build` and `close`. _Changed in 4.14.0:_ `init()` used to resolve to nothing; calling `federationBuilder.build()`, `federationBuilder.close()` and its accessors directly still works but is deprecated.
 
 ## Lifecycle Overview
 
-1. **`init(params)`** — load and normalize `federation.config.js`, register the bundler adapter, decide which packages are externals, and attach a federation cache. Exposes the `externals` list so your bundler step can exclude them.
-2. *Your own bundler step* — compile your application entry points. Pass `federationBuilder.externals` as externals so shared packages aren't inlined.
-3. **`build(opts?)`** — bundle every shared external (once, with caching), every shared mapped path, and every exposed module, then write `remoteEntry.json` and the import map. When called again on the same builder instance it performs an incremental rebuild.
-4. **`close()`** — dispose the underlying adapter (closes contexts, stops watchers, flushes caches).
+1. **`federationBuilder.init(params)`** — load and normalize `federation.config.js`, register the bundler adapter, decide which packages are externals, and attach a federation cache. Resolves to the builder, whose `externals` list your bundler step uses to exclude them. There is one builder per process: a later `init` re-points it.
+2. *Your own bundler step* — compile your application entry points. Pass `builder.externals` as externals so shared packages aren't inlined.
+3. **`builder.build(opts?)`** — bundle every shared external (once, with caching), every shared mapped path, and every exposed module, then write `remoteEntry.json` and the import map. When called again on the same builder it performs an incremental rebuild.
+4. **`builder.close()`** — dispose the underlying adapter (closes contexts, stops watchers, flushes caches).
 
 ## Minimal Example
 
@@ -19,13 +19,12 @@ import * as path from 'path';
 import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
 import { federationBuilder } from '@softarc/native-federation';
 
-await federationBuilder.init({
+const builder = await federationBuilder.init({
   options: {
     workspaceRoot: path.join(__dirname, '..'),
     outputPath: 'dist/shell',
     tsConfig: 'tsconfig.json',
     federationConfig: 'shell/federation.config.js',
-    verbose: false,
   },
   adapter: createEsBuildAdapter({ plugins: [] }),
 });
@@ -35,11 +34,11 @@ await esbuild.build({
   outdir: 'dist/shell',
   bundle: true,
   format: 'esm',
-  external: federationBuilder.externals,
+  external: builder.externals,
 });
 
-await federationBuilder.build();
-await federationBuilder.close();
+await builder.build();
+await builder.close();
 ```
 
 ## The `FederationOptions` Object
@@ -49,15 +48,15 @@ await federationBuilder.close();
 | `workspaceRoot` | `string` | yes | Path to the monorepo / workspace root; a relative path is resolved against the working directory. All other paths are resolved against it. |
 | `outputPath` | `string` | yes | Directory for federation artifacts (shared bundles, `remoteEntry.json`, import map). Relative to `workspaceRoot`, or absolute. |
 | `federationConfig` | `string` | yes | Path (relative to `workspaceRoot`) to `federation.config.js`. |
-| `projectName` | `string` | no | Overrides the project name used for cache isolation. Defaults to the `name` field of the federation config. |
+| `projectName` | `string` | no | Overrides the project name used for cache isolation. Defaults to the `name` field of the federation config. _Deprecated in 4.14.0:_ set `name` in the config instead. |
 | `tsConfig` | `string` | no | Path to `tsconfig.json`, relative to `workspaceRoot`. Shared mappings are read from its `paths`, following `extends`. |
 | `packageJson` | `string` | no | Override the `package.json` used by `fromPackageJson` / `shareAll` for dependency discovery. Relative to `workspaceRoot`. |
 | `entryPoints` | `string[]` | no | Additional entry points considered when `ignoreUnusedDeps` is enabled. Defaults to the values of `exposes`. |
 | `dev` | `boolean` | no | Development mode — influences bundling and enables the build-notifications endpoint. |
 | `watch` | `boolean` | no | Hint to the adapter that it should set up watch mode. |
 | `watchLinkedDeps` | `boolean` | no | Poll-watch shared dependencies resolved through `npm link` so rebuilding the linked library live-reloads this app. Off by default — [see below](#watching-npm-linked-shared-dependencies). |
-| `verbose` | `boolean` | no | Verbose logging. |
-| `cacheExternalArtifacts` | `boolean` | no | Cache built shared externals across builds (default `true`). |
+| `verbose` | `boolean` | no | Verbose logging. _Deprecated in 4.14.0:_ call `setLogLevel('verbose')` from `@softarc/native-federation/internal`. |
+| `cacheExternalArtifacts` | `boolean` | no | Cache built shared externals across builds (default `true`). _Deprecated in 4.14.0:_ leave it out, and delete the cache folder to rebuild the shared bundles. |
 | `buildNotifications` | `BuildNotificationOptions` | no | Configures the dev-only notification endpoint that tells the runtime to reload on rebuild. |
 
 > **SRI hashes** are configured under `features.integrityHashes` in `federation.config.js` — see [Feature Flags](configuration.md#feature-flags).
@@ -77,14 +76,14 @@ The [content signal](caching.md#symlinked-npm-link-packages) that keeps the cach
 
 ## Incremental Builds
 
-The first call to `federationBuilder.build()` after `init` performs a full build. Every subsequent call on the same builder instance is treated as a rebuild and only re-runs what has changed:
+The first call to `builder.build()` after `init` performs a full build. Every subsequent call on the same builder instance is treated as a rebuild and only re-runs what has changed:
 
 ```js
 // initial build
-await federationBuilder.build();
+await builder.build();
 
 // file-change notification from your watcher
-await federationBuilder.build({
+await builder.build({
   modifiedFiles: ['/abs/path/to/mfe1/component.ts'],
   signal: abortController.signal,
 });
@@ -96,17 +95,20 @@ Rebuilds reuse the federation cache — already-bundled shared externals are ski
 
 Shared externals are the slowest part of a federation build, so the core caches them by default under `node_modules/.cache/native-federation/<projectName>`. On a cache hit the build adapter is never invoked for that bundle — the outputs are copied from the cache and their metadata is merged into `remoteEntry.json`.
 
-- Disable it with `cacheExternalArtifacts: false` on `FederationOptions`.
-- Supply your own cache via `normalizeFederationOptions(options, cache)` or `createFederationCache(path, bundlerCache?)`.
+- To rebuild the shared bundles, delete the cache folder. (`cacheExternalArtifacts: false` still disables the cache, but is deprecated.)
+- `federationBuilder.init()` always uses the default cache folder. A custom folder still needs the deprecated low-level API: `normalizeFederationOptions(options, cache)` with `createFederationCache(path, bundlerCache?)`.
 
 For the full mechanics — what counts as a cache hit, the checksum format, the cache layout, how to invalidate it — see [Caching](caching.md).
 
-## Accessors on `federationBuilder`
+## Builder accessors
+
+The builder `init()` resolves to carries these read-only properties:
 
 | Accessor | Available after | Description |
 | --- | --- | --- |
-| `externals` | `init` | Array of package names to pass as `external` to your bundler. |
+| `externals` | `init` | Array of package names to pass as `external` to your bundler. Includes the adapter's own `externals`. |
 | `config` | `init` | The normalized federation config. |
+| `options` | `init` | The normalized `FederationOptions`. |
 | `federationInfo` | `build` | The last `FederationInfo` object that was written to `remoteEntry.json`. |
 | `outputFiles` | `build` | Every file the federation build wrote into `outputPath` — entries, chunks, source maps and assets — as `{ fileName, platform }`. Use it to post-process federation output instead of globbing the folder, which also holds your app's own files. |
 | `adapterData` | `build` | Per shared bundle, the data the adapter stored with it through [`cacheData`](../adapters/build-your-own.md#1-the-contract), on a cache hit too. |
@@ -117,7 +119,7 @@ When `dev: true` and `buildNotifications.enable: true`, the core writes a `build
 
 ## What Happens Inside `build()`
 
-Under the hood, `build()` runs three phases (logged verbosely when `verbose: true`):
+Under the hood, `build()` runs three phases (logged with `setLogLevel('verbose')`):
 
 1. **Shared externals** — `bundleShared` groups shared packages by `platform` (browser / node) and by `build` mode (`default`, `separate`, `package`). Each group is bundled via the adapter and cached.
 2. **Mapped paths & exposed modules** — `bundleExposedAndMappings` bundles every shared mapped path from your `tsconfig`, then every `exposes` entry, in separate bundler passes: one per [mapping bundle](configuration.md#mapping-bundles), each logged as its own step, then `mapping-or-exposed` for the exposed modules. All of them are rebuilt incrementally.

@@ -16,7 +16,7 @@ The `@softarc/native-federation-esbuild` package is a thin, framework-agnostic a
 | **Low-level adapter** | `createEsBuildAdapter(config, options?)` | Returns an `NFBuildAdapter` (`setup` / `build` / `dispose`) for users who want to drive `buildForFederation` directly. See [Build Adapters](../../core/build-adapters.md). |
 | **Build options** | `EsBuildBuilderOptions` | Workspace-level options: `outputPath`, `tsConfig`, `entryPoints`, `dev`, `watch`, `cachePath`, … See [Builder](builder.md). |
 | **Adapter config** | `EsBuildAdapterConfig` | esbuild-specific extension points: `plugins`, `frameworks`, `fileReplacements`, `loader`. See [Configuration](configuration.md). |
-| **Skip lists** | `ESBUILD_SKIP_LIST` (`/config`), `REACT_SKIP_LIST` (`/frameworks/react`) | Ready-made `skipList` values for `shareAll` / `share`. See [Skip Lists](configuration.md#skip-lists). |
+| **Skip lists** | `ESBUILD_SKIP_LIST` (`/config`), `REACT_SKIP_LIST` (`/frameworks/react`) | Ready-made skip lists for `fromPackageJson(...).skip(...)`, or the `skipList` of `shareAll` / `share`. See [Skip Lists](configuration.md#skip-lists). |
 
 ## Why an Adapter?
 
@@ -46,13 +46,13 @@ npm i @softarc/native-federation-orchestrator
 - [Getting Started](getting-started.md) — walk through the React reference example end-to-end: `federation.config.js`, `build.mjs`, host page and run commands.
 - [Builder](builder.md) — reference for `runEsBuildBuilder` and every field of `EsBuildBuilderOptions`, plus the lower-level `createEsBuildAdapter`.
 - [Adapter Configuration](configuration.md) — `EsBuildAdapterConfig`: extra esbuild `plugins`, `frameworks` presets, `fileReplacements` and custom `loader` mappings.
-- [React & CommonJS Interop](react-interop.md) — the CommonJS plugin, how React is bundled, `shareAll` overrides, `REACT_SKIP_LIST`, and the Shadow-DOM custom-element pattern.
+- [React & CommonJS Interop](react-interop.md) — the CommonJS plugin, how React is bundled, sharing React, `REACT_SKIP_LIST`, and the Shadow-DOM custom-element pattern.
 
 ## Prerequisites
 
 - **Node 18+** — the adapter is ESM-only and uses top-level `await` in typical build scripts.
 - **`"type": "module"`** in your project's `package.json` — the adapter and its entry points are native ESM.
-- **`@softarc/native-federation` ~4.12.0** — a peer dependency, installed next to the adapter. The adapter calls `buildForFederation` / `rebuildForFederation` from it, and your `federation.config.js` imports `withNativeFederation` and `shareAll` from the same copy.
+- **`@softarc/native-federation` ~4.14.0** — a peer dependency, installed next to the adapter. Adapter 4.6.0 needs core 4.14, so upgrade both together. The adapter calls `buildForFederation` / `rebuildForFederation` from it, and your `federation.config.js` imports `withNativeFederation` and `fromPackageJson` from the same copy.
 - **esbuild** ships as a dependency of the adapter, so it needs no separate install.
 
 > **Note:** A complete working example lives at [native-federation-examples-react](https://github.com/Aukevanoost/native-federation-examples-react/) — React 18 + esbuild + Shadow-DOM custom element + orchestrator host page.
