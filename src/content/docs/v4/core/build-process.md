@@ -55,7 +55,7 @@ await builder.close();
 | `dev` | `boolean` | no | Development mode — influences bundling and enables the build-notifications endpoint. |
 | `watch` | `boolean` | no | Hint to the adapter that it should set up watch mode. |
 | `watchLinkedDeps` | `boolean` | no | Poll-watch shared dependencies resolved through `npm link` so rebuilding the linked library live-reloads this app. Off by default — [see below](#watching-npm-linked-shared-dependencies). |
-| `verbose` | `boolean` | no | Verbose logging. _Deprecated in 4.14.0:_ call `setLogLevel('verbose')` from `@softarc/native-federation/internal`. |
+| `verbose` | `boolean` | no | Verbose logging. _Deprecated in 4.14.0_, and not read by core: call `setLogLevel('verbose')` from `@softarc/native-federation/internal`. |
 | `cacheExternalArtifacts` | `boolean` | no | Cache built shared externals across builds (default `true`). _Deprecated in 4.14.0:_ leave it out, and delete the cache folder to rebuild the shared bundles. |
 | `buildNotifications` | `BuildNotificationOptions` | no | Configures the dev-only notification endpoint that tells the runtime to reload on rebuild. |
 
@@ -93,7 +93,7 @@ Rebuilds reuse the federation cache — already-bundled shared externals are ski
 
 ## Caching Shared Externals
 
-Shared externals are the slowest part of a federation build, so the core caches them by default under `node_modules/.cache/native-federation/<projectName>`. On a cache hit the build adapter is never invoked for that bundle — the outputs are copied from the cache and their metadata is merged into `remoteEntry.json`.
+Shared externals are the slowest part of a federation build, so the core caches them by default under `node_modules/.cache/native-federation/<name>`. On a cache hit the build adapter is never invoked for that bundle — the outputs are copied from the cache and their metadata is merged into `remoteEntry.json`.
 
 - To rebuild the shared bundles, delete the cache folder. (`cacheExternalArtifacts: false` still disables the cache, but is deprecated.)
 - `federationBuilder.init()` always uses the default cache folder. A custom folder still needs the deprecated low-level API: `normalizeFederationOptions(options, cache)` with `createFederationCache(path, bundlerCache?)`.

@@ -14,12 +14,12 @@ Build-time API — everything you need to drive a federation build. Since 4.14.0
 | `FederationBuilder` | type | What `federationBuilder.init()` resolves to. _Added in 4.14.0._ |
 | `setBuildAdapter(adapter)` | function | Deprecated. Register a bundler adapter imperatively. `federationBuilder.init` calls this for you. |
 | `buildForFederation(config, options, externals, signal?)` | function | Deprecated. Full build — bundles shared externals, mapped paths and exposed modules, then writes `remoteEntry.json` and the import map. |
-| `rebuildForFederation(config, options, externals, modifiedFiles, signal?)` | function | Deprecated. Incremental rebuild. `federationBuilder.build` dispatches to this after the first full build. |
+| `rebuildForFederation(config, options, externals, modifiedFiles, signal?)` | function | Deprecated. Incremental rebuild. `builder.build()` dispatches to this after the first full build. |
 | `bundleExposedAndMappings(config, options, externals, ...)` | function | Deprecated — a step of `buildForFederation` / `rebuildForFederation`. Bundles just the exposed modules and shared mapped paths. |
 | `createFederationCache(cachePath, bundlerCache?)` | function | Deprecated. Construct a `FederationCache`. Only needed for a cache folder other than the default, which `federationBuilder.init()` always uses. |
 | `getExternals(config)` | function | Deprecated — read `externals` on the builder. Derive the list of externals (package names) from a normalized config. |
 | `normalizeFederationOptions(options, cache?, fromAdapter?)` | function | Deprecated. Load and normalize the federation config and options, returning both. The low-level entry the `federationBuilder` calls internally. `fromAdapter.externals` merges an adapter's own [externals](../adapters/build-your-own.md#1-the-contract) into `config.externals`. |
-| `writeFederationInfo(info, options)` | function | Deprecated — `buildForFederation` writes `remoteEntry.json`. Write a `FederationInfo` object to `remoteEntry.json`. |
+| `writeFederationInfo(info, options)` | function | Deprecated — the builder's `build()` writes `remoteEntry.json`. Write a `FederationInfo` object to `remoteEntry.json`. |
 | `BuildHelperParams` | type | Argument type for `federationBuilder.init`. |
 
 ## `@softarc/native-federation/config`

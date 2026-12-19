@@ -275,7 +275,7 @@ Opt-in behaviors that change how shared externals are processed and stored.
 
 ### <a id="devtools"></a> Devtools
 
-_Added in 4.11.0._ Everything in this group is for development and debugging. The defaults change nothing. `devtools.enable` switches the whole group off: set it to `false` on a page that should expose no diagnostic surface, such as production.
+_`devtools.enable` and `devtools.preferDevBuilds` since 4.11.0; `devtools.transformRemoteEntryFn` since 4.10.2._ Everything in this group is for development and debugging. The defaults change nothing. `devtools.enable` switches the whole group off: set it to `false` on a page that should expose no diagnostic surface, such as production.
 
 | Option                            | Default     | Description |
 | --------------------------------- | ----------- | ----------- |
@@ -305,8 +305,8 @@ initFederation("http://example.org/manifest.json", {
 - Don't change `name` or `url`. Recognize the host's own entry by either; `url` may carry `?cacheTag=`.
 - A flat (pre-4.3) remote entry may list one `shared` record per entry point, so match packages by prefix (`startsWith('@angular/')`).
 - A remote served from storage isn't fetched, so it isn't transformed again. Clear the storage when you change the transform between page loads.
-- A transform that throws or returns nothing skips that remote with a warning; with `strict.strictRemoteEntry` the call rejects with an `NFError` instead.
-- It can't remove a remote. Filter the manifest you pass to `initFederation` instead, and set `profile.mergeManifests: false` so a stored copy isn't still served.
+- A transform that throws or returns nothing skips that remote with a warning; with `strict.strictRemoteEntry`, `initFederation` and `initRemoteEntry` reject with an `NFError` that has the failure as `cause`. On Node, a failure on the host entry read for `hostInstances` always rejects `initNodeFederation`.
+- It can't remove a remote. Filter the manifest you pass to `initFederation` instead, and set `profile.mergeManifests: false` (or keep `globalThis` storage, or set `clearStorage`) so a stored copy isn't still served.
 - On Node, `hostInstances` bridges only the host packages that are still `singleton` after the transform.
 
 ### Two ready-made profiles

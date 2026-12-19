@@ -34,7 +34,7 @@ Each bundle owns its own cache key, so bumping one isolated package doesn't inva
 By default the cache lives under the workspace's `node_modules` folder, isolated per project (by the `name` field in `federation.config.js`):
 
 ```
-node_modules/.cache/native-federation/<projectName>/
+node_modules/.cache/native-federation/<name>/
 ```
 
 Inside you'll find one `.meta.json` per bundle, each next to a folder of the same name that holds that bundle's emitted files:
@@ -150,7 +150,7 @@ The `dev` flag is folded into the checksum and the filename (`browser-shared-dev
 
 ## Controlling the cache
 
-Caching is always on, in the default cache folder. To rebuild the shared bundles, [delete the cache folder](#invalidation--recovery). The `cacheExternalArtifacts: false` option on `FederationOptions` still turns the cache off, but is deprecated since 4.14.0.
+Caching is on by default, in the default cache folder. To rebuild the shared bundles, [delete the cache folder](#invalidation--recovery). The `cacheExternalArtifacts: false` option on `FederationOptions` still turns the cache off, but is deprecated since 4.14.0.
 
 To keep the cache somewhere else, construct a cache yourself and thread it through the low-level API. This API is deprecated since 4.14.0 in favour of `federationBuilder.init()`, which always uses the default folder; a custom folder is the one thing it still covers:
 
@@ -169,7 +169,7 @@ const externals = getExternals(config);
 await buildForFederation(config, options, externals);
 ```
 
-Adapters use the `bundlerCache` slot on `FederationCache` to persist bundler-specific state (e.g. an esbuild `context`) across rebuilds — one more layer of warm-start work on top of the file-level cache described here.
+With the low-level API, adapters use the `bundlerCache` slot on `FederationCache` to persist bundler-specific state (e.g. an esbuild `context`) across rebuilds — one more layer of warm-start work on top of the file-level cache described here.
 
 ## Invalidation & recovery
 
@@ -210,7 +210,7 @@ The alternative would be an output directory whose `remoteEntry.json` advertises
 
 ## Observability
 
-Turn on verbose logging to see the cache decisions inline with the build. Call `setLogLevel('verbose')` from `@softarc/native-federation/internal` before `init()`; the older `verbose: true` on `FederationOptions` still works but is deprecated:
+Turn on verbose logging to see the cache decisions inline with the build. Call `setLogLevel('verbose')` from `@softarc/native-federation/internal` before `init()`. (`verbose` on `FederationOptions` is deprecated, and core itself doesn't read it; adapter builders such as `runEsBuildBuilder` turn their own `verbose` option into this call.)
 
 ```
 DBG! 00:00:387.914ms - To load the federation config.

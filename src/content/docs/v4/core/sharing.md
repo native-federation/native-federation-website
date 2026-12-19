@@ -1,6 +1,6 @@
 # Sharing Dependencies
 
-> How to share dependencies with Native Federation — fromPackageJson, shareAll, secondary entry points, code-splitting, preloading and the build mode.
+> How to share dependencies with Native Federation — fromPackageJson, the deprecated shareAll, secondary entry points, code-splitting, preloading and the build mode.
 
 Shared dependencies are the mechanism that lets hosts and remotes load the same library once and reuse it at runtime. This page covers the `fromPackageJson` builder, the deprecated `shareAll` helper and the options that govern each shared entry.
 

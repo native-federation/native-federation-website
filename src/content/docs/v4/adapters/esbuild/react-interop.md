@@ -2,7 +2,7 @@
 
 > CommonJS interop for the esbuild adapter — the CommonJS plugin, how React is bundled, sharing React and the Shadow-DOM custom-element pattern.
 
-React still ships as CommonJS, and so do many other libraries you share. The esbuild adapter handles this for every build, so a React remote needs no framework preset or extra configuration. This page explains what the adapter does for CommonJS packages, the `shareAll` overrides React needs, `REACT_SKIP_LIST`, and the Shadow-DOM custom-element pattern.
+React still ships as CommonJS, and so do many other libraries you share. The esbuild adapter handles this for every build, so a React remote needs no framework preset or extra configuration. This page explains what the adapter does for CommonJS packages, how to share React, `REACT_SKIP_LIST`, and the Shadow-DOM custom-element pattern.
 
 ## The CommonJS Plugin
 

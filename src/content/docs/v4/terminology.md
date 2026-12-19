@@ -153,7 +153,7 @@ The high-level build-time API. Exposes `init`, `build`, `close` plus accessors f
 
 ### Federation Cache
 
-The content-addressed cache for bundled shared externals. Lives under `node_modules/.cache/native-federation/<projectName>` and keys entries by a SHA-256 checksum of the package names and versions in each bundle. On a cache hit, the build adapter is never invoked. See [Caching](core/caching.md).
+The content-addressed cache for bundled shared externals. Lives under `node_modules/.cache/native-federation/<name>` and keys entries by a SHA-256 checksum of the package names and versions in each bundle. On a cache hit, the build adapter is never invoked. See [Caching](core/caching.md).
 
 ### Build mode
 

@@ -41,7 +41,7 @@ The options object tells the adapter exactly what to compile in a given phase:
 | `outdir` | `string` | Absolute output directory. |
 | `mappedPaths` | `PathToImport` | Resolved tsconfig path mappings relevant to this build. |
 | `kind` | `'shared' \| 'mapping' \| 'exposed'` | Which kind of bundle this is: shared npm externals, shared mapped paths or exposed modules. |
-| `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` when compiling exposed modules or shared mapped paths. Removed in v5. |
+| `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` when compiling exposed modules or shared mapped paths. |
 | `platform` | `'browser' \| 'node'` | Target platform. |
 | `tsConfigPath` | `string` | Path to the `tsconfig.json` to use, as configured. A relative path is relative to `workspaceRoot`. |
 | `dev` | `boolean` | Development build (source maps, no minify). |
