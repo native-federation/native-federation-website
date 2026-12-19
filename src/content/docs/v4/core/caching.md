@@ -150,9 +150,9 @@ The `dev` flag is folded into the checksum and the filename (`browser-shared-dev
 
 ## Controlling the cache
 
-Caching is on by default, in the default cache folder. To rebuild the shared bundles, [delete the cache folder](#invalidation--recovery). The `cacheExternalArtifacts: false` option on `FederationOptions` still turns the cache off, but is deprecated since 4.14.0.
+Caching is on by default, in the default cache folder. To rebuild the shared bundles, [delete the cache folder](#invalidation--recovery). The `cacheExternalArtifacts: false` option on `FederationOptions` still turns the cache off, but is deprecated.
 
-To keep the cache somewhere else, construct a cache yourself and thread it through the low-level API. This API is deprecated since 4.14.0 in favour of `federationBuilder.init()`, which always uses the default folder; a custom folder is the one thing it still covers:
+To keep the cache somewhere else, construct a cache yourself and thread it through the low-level API. This API is deprecated in favour of `federationBuilder.init()`, which always uses the default folder; a custom folder is the one thing it still covers:
 
 ```js
 import {

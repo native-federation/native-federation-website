@@ -75,7 +75,7 @@ const builder = await federationBuilder.init({
 });
 ```
 
-`init` merges the adapter's own `externals` into the config. The lower-level API that registers an adapter imperatively via `setBuildAdapter` is deprecated since 4.14.0; use `federationBuilder.init()` instead:
+`init` merges the adapter's own `externals` into the config. The lower-level API that registers an adapter imperatively via `setBuildAdapter` is deprecated; use `federationBuilder.init()` instead:
 
 ```js
 import { setBuildAdapter, buildForFederation, normalizeFederationOptions, getExternals } from '@softarc/native-federation';

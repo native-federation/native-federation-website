@@ -134,7 +134,7 @@ export default withNativeFederation({
 
 Without arguments, `fromPackageJson()` shares every dependency with `singleton`, `strictVersion`, `requiredVersion: 'auto'` and `build: 'package'`. A base config you pass replaces that default instead of merging into it.
 
-`fromPackageJson` returns a fluent builder (`.only()`, `.skip()`, `.override()`, `.patch()`) that you pass to `shared` as is. To hand-pick packages, select them with `.only([...])` and give any of them a config of their own with `.override({...})`. The older `shareAll` and `share` helpers and the builder's `.get()` are deprecated (`shareAll` since 4.14.0). The builder is covered in full on [Sharing Dependencies](sharing.md).
+`fromPackageJson` returns a fluent builder (`.only()`, `.skip()`, `.override()`, `.patch()`) that you pass to `shared` as is. To hand-pick packages, select them with `.only([...])` and give any of them a config of their own with `.override({...})`. The older `shareAll` and `share` helpers and the builder's `.get()` are deprecated. The builder is covered in full on [Sharing Dependencies](sharing.md).
 
 Every per-package option (`singleton`, `strictVersion`, `requiredVersion`, `includeSecondaries`, `build`, `chunks`, `platform`, `shareScope`, `pool`, `preload`) is documented on [Sharing Dependencies](sharing.md).
 
@@ -159,7 +159,7 @@ shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion:
   }),
 ```
 
-> **Deprecated:** `shareAll(cfg, { overrides })` still works, but is deprecated since 4.14.0. Pass `fromPackageJson(cfg)` as `shared` and use `.skip()` and `.override()` in place of its options.
+> **Deprecated:** `shareAll(cfg, { overrides })` still works, but is deprecated. Pass `fromPackageJson(cfg)` as `shared` and use `.skip()` and `.override()` in place of its options.
 
 ## sharedMappings
 
@@ -258,7 +258,7 @@ export default withNativeFederation({
 });
 ```
 
-- **`.only(patterns)`** — narrow the selection. Repeated calls add to it; omit it to select every mapped path, the same default as omitting `sharedMappings`. `.filter()` is the same method under its older name, deprecated since 4.14.0.
+- **`.only(patterns)`** — narrow the selection. Repeated calls add to it; omit it to select every mapped path, the same default as omitting `sharedMappings`. `.filter()` is the same method under its older name, and is deprecated.
 - **`.patch(patterns, cfg)`** — annotate a subset. It never *widens* the selection: patching a pattern that `.only()` excluded is ignored with a warning.
 - **`.package(prefix, cfg?)`** — declare a package boundary. See [Declaring mapping packages](#declaring-mapping-packages).
 - **`.get()`** — materialize the `sharedMappings` array. It is optional: `sharedMappings` also accepts the builder itself.
@@ -427,7 +427,7 @@ All feature flags live under `features` on the config. `ignoreUnusedDeps`, `mapp
 | `denseExternals` | `false` | Groups all entrypoints of a shared external (primary import, secondaries and shared mappings) under a single object with an `entries` map in `remoteEntry.json`, instead of one flat entry per entrypoint. Opt-in and backward compatible. See [Dense Externals](sharing.md#dense-externals). |
 | `mappingVersion` | `true` | Emits a real semver for every shared mapped path (monorepo-internal library) — picked up from the nearest `package.json` walking up from the entry file to the workspace root. Also sets `requiredVersion: '~<version>'` and `strictVersion: true` on the resulting shared entry, so version mismatches across remotes are detected at runtime. The `~` is a default a per-mapping [`requiredVersion`](#per-mapping-configuration) can replace. Set to `false` to fall back to the unversioned `version: ''` shape. |
 | `integrityHashes` | `false` | Emit SRI hashes for every shared external, exposed module and chunk under a top-level `integrity` map in `remoteEntry.json`. The orchestrator copies these onto the import map so the browser (or `es-module-shims`) can verify each module before executing it. See [Subresource Integrity](../orchestrator/security.md#subresource-integrity). |
-| `synthesizeCjsExports` | `true` | For a shared external that is CommonJS, `require()`s it at build time, enumerates its runtime named exports and bundles a synthetic ESM entry that re-exports them. See [CommonJS externals](sharing.md#commonjs-externals). _Deprecated in 4.14.0:_ leave it out. If you set `false`, check that your packages build with it on. |
+| `synthesizeCjsExports` | `true` | For a shared external that is CommonJS, `require()`s it at build time, enumerates its runtime named exports and bundles a synthetic ESM entry that re-exports them. See [CommonJS externals](sharing.md#commonjs-externals). **Deprecated:** leave it out. If you set `false`, check that your packages build with it on. |
 | `strictImports` | `false` | Fails the build, instead of warning, on a bare import that `remoteEntry.json` doesn't declare. See [Unresolvable bare imports](#unresolvable-bare-imports). |
 
 ### When to leave `ignoreUnusedDeps` on (and when to override it)

@@ -93,7 +93,7 @@ export default withNativeFederation({
     "./Component": "./src/bootstrap.ts",
   },
 
-  // shareAll still works, but is deprecated since core 4.14.0.
+  // shareAll still works, but is deprecated.
   // fromPackageJson shares the same dependencies; .patch() replaces share(...).
   shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: "auto" })
     .patch(["@angular/core"], { includeSecondaries: { keepAll: true } }),

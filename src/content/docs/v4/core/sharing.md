@@ -36,7 +36,7 @@ shared: fromPackageJson({
 
 The builder offers four chainable methods, each of which returns the builder so you can combine them:
 
-- **`.only(patterns)`** — share only the `package.json` dependencies matching these patterns (e.g. `['@angular/*', 'rxjs']`). Repeated calls add to the selection; omit it to share every dependency. Packages added through `.override(...)` are unaffected, and patching a package `.only()` excluded is ignored with a warning. `.filter()` is the same method under its older name, deprecated since 4.14.0.
+- **`.only(patterns)`** — share only the `package.json` dependencies matching these patterns (e.g. `['@angular/*', 'rxjs']`). Repeated calls add to the selection; omit it to share every dependency. Packages added through `.override(...)` are unaffected, and patching a package `.only()` excluded is ignored with a warning. `.filter()` is the same method under its older name, and is deprecated.
 - **`.skip(externals)`** — exclude packages from sharing (added on top of the [default skip list](configuration.md#the-default-skip-list)).
 - **`.override(externals)`** — replace the configuration for specific packages entirely. Use this when a package needs a completely different set of options. An override configures only the package of exactly that name: overriding `react` leaves `react-dom` on the base config.
 - **`.patch(patterns, cfg)`** — merge a partial configuration onto the shared packages matching these patterns (e.g. `['@angular/*']`), keeping the base options for everything you don't touch. Patterns match `package.json` dependency names, so a secondary entry point takes its package's patch and can't be patched on its own. Patches merge in call order.
@@ -81,7 +81,7 @@ By default the `package.json` is looked up from the build's `packageJson` option
 
 ## Alternative: the `shareAll` helper
 
-> **Deprecated:** `shareAll` is deprecated since 4.14.0. Pass `fromPackageJson(cfg)` as `shared` instead: `.skip()` replaces its `skipList` and `.override()` its `overrides`.
+> **Deprecated:** Pass `fromPackageJson(cfg)` as `shared` instead: `.skip()` replaces its `skipList` and `.override()` its `overrides`.
 
 `shareAll` is the older, object-spread style alternative to `fromPackageJson`. It also shares _every_ production dependency declared in your `package.json`, but instead of a fluent builder it returns a plain object that you spread into `shared`. Pass a single options object — these options are applied to every discovered dependency:
 
@@ -419,7 +419,7 @@ features: {
 }
 ```
 
-> **Deprecated:** Since 4.14.0 the flag itself is deprecated: leave it out. If you set it to `false`, check that your packages build with it on.
+> **Deprecated:** The flag itself is deprecated: leave it out. If you set it to `false`, check that your packages build with it on.
 
 ## Shared mappings
 

@@ -6,7 +6,7 @@
 
 ## `@softarc/native-federation`
 
-Build-time API — everything you need to drive a federation build. Since 4.14.0 everything here except `federationBuilder` and its types is deprecated: use `federationBuilder.init()` and the builder it resolves to.
+Build-time API — everything you need to drive a federation build. Everything here except `federationBuilder` and its types is deprecated: use `federationBuilder.init()` and the builder it resolves to.
 
 | Export | Kind | Summary |
 | --- | --- | --- |

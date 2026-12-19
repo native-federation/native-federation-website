@@ -48,15 +48,15 @@ await builder.close();
 | `workspaceRoot` | `string` | yes | Path to the monorepo / workspace root; a relative path is resolved against the working directory. All other paths are resolved against it. |
 | `outputPath` | `string` | yes | Directory for federation artifacts (shared bundles, `remoteEntry.json`, import map). Relative to `workspaceRoot`, or absolute. |
 | `federationConfig` | `string` | yes | Path (relative to `workspaceRoot`) to `federation.config.js`. |
-| `projectName` | `string` | no | Overrides the project name used for cache isolation. Defaults to the `name` field of the federation config. _Deprecated in 4.14.0:_ set `name` in the config instead. |
+| `projectName` | `string` | no | Overrides the project name used for cache isolation. Defaults to the `name` field of the federation config. **Deprecated:** set `name` in the config instead. |
 | `tsConfig` | `string` | no | Path to `tsconfig.json`, relative to `workspaceRoot`. Shared mappings are read from its `paths`, following `extends`. |
 | `packageJson` | `string` | no | Override the `package.json` used by `fromPackageJson` / `shareAll` for dependency discovery. Relative to `workspaceRoot`. |
 | `entryPoints` | `string[]` | no | Additional entry points considered when `ignoreUnusedDeps` is enabled. Defaults to the values of `exposes`. |
 | `dev` | `boolean` | no | Development mode — influences bundling and enables the build-notifications endpoint. |
 | `watch` | `boolean` | no | Hint to the adapter that it should set up watch mode. |
 | `watchLinkedDeps` | `boolean` | no | Poll-watch shared dependencies resolved through `npm link` so rebuilding the linked library live-reloads this app. Off by default — [see below](#watching-npm-linked-shared-dependencies). |
-| `verbose` | `boolean` | no | Verbose logging. _Deprecated in 4.14.0_, and not read by core: call `setLogLevel('verbose')` from `@softarc/native-federation/internal`. |
-| `cacheExternalArtifacts` | `boolean` | no | Cache built shared externals across builds (default `true`). _Deprecated in 4.14.0:_ leave it out, and delete the cache folder to rebuild the shared bundles. |
+| `verbose` | `boolean` | no | Verbose logging. **Deprecated**, and not read by core: call `setLogLevel('verbose')` from `@softarc/native-federation/internal`. |
+| `cacheExternalArtifacts` | `boolean` | no | Cache built shared externals across builds (default `true`). **Deprecated:** leave it out, and delete the cache folder to rebuild the shared bundles. |
 | `buildNotifications` | `BuildNotificationOptions` | no | Configures the dev-only notification endpoint that tells the runtime to reload on rebuild. |
 
 > **SRI hashes** are configured under `features.integrityHashes` in `federation.config.js` — see [Feature Flags](configuration.md#feature-flags).

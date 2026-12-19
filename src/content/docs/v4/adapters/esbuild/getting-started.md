@@ -65,7 +65,7 @@ export default withNativeFederation({
 });
 ```
 
-`shareAll` is deprecated since core 4.14.0; the equivalent with `fromPackageJson(...).skip(REACT_SKIP_LIST).patch(['react', 'react-dom'], { includeSecondaries: { keepAll: true } })` is shown in [Sharing React](react-interop.md#sharing-react).
+`shareAll` is deprecated in core; the equivalent with `fromPackageJson(...).skip(REACT_SKIP_LIST).patch(['react', 'react-dom'], { includeSecondaries: { keepAll: true } })` is shown in [Sharing React](react-interop.md#sharing-react).
 
 A few things are specifically shaped for React; the rest is standard federation config — see [federation.config.js](../../core/configuration.md) for the full schema.
 
