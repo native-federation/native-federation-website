@@ -1,8 +1,8 @@
 # Sharing Dependencies
 
-> How to share dependencies with Native Federation — fromPackageJson, shareAll, secondary entry points, code-splitting, preloading and the build mode.
+> How to share dependencies with Native Federation — fromPackageJson, the deprecated shareAll, secondary entry points, code-splitting, preloading and the build mode.
 
-Shared dependencies are the mechanism that lets hosts and remotes load the same library once and reuse it at runtime. This page covers the `fromPackageJson` and `shareAll` helpers and the options that govern each shared entry.
+Shared dependencies are the mechanism that lets hosts and remotes load the same library once and reuse it at runtime. This page covers the `fromPackageJson` builder, the deprecated `shareAll` helper and the options that govern each shared entry.
 
 ## `fromPackageJson` (recommended)
 
@@ -36,7 +36,7 @@ shared: fromPackageJson({
 
 The builder offers four chainable methods, each of which returns the builder so you can combine them:
 
-- **`.only(patterns)`** — share only the `package.json` dependencies matching these patterns (e.g. `['@angular/*', 'rxjs']`). Repeated calls add to the selection; omit it to share every dependency. Packages added through `.override(...)` are unaffected, and patching a package `.only()` excluded is ignored with a warning. `.filter()` is the same method under its older name.
+- **`.only(patterns)`** — share only the `package.json` dependencies matching these patterns (e.g. `['@angular/*', 'rxjs']`). Repeated calls add to the selection; omit it to share every dependency. Packages added through `.override(...)` are unaffected, and patching a package `.only()` excluded is ignored with a warning. `.filter()` is the same method under its older name, and is deprecated.
 - **`.skip(externals)`** — exclude packages from sharing (added on top of the [default skip list](configuration.md#the-default-skip-list)).
 - **`.override(externals)`** — replace the configuration for specific packages entirely. Use this when a package needs a completely different set of options. An override configures only the package of exactly that name: overriding `react` leaves `react-dom` on the base config.
 - **`.patch(patterns, cfg)`** — merge a partial configuration onto the shared packages matching these patterns (e.g. `['@angular/*']`), keeping the base options for everything you don't touch. Patterns match `package.json` dependency names, so a secondary entry point takes its package's patch and can't be patched on its own. Patches merge in call order.
@@ -80,6 +80,8 @@ Pass the builder itself to `shared`; `withNativeFederation` resolves it for you.
 By default the `package.json` is looked up from the build's `packageJson` option, or else from the workspace root, walking up. You can point at a different one by passing its path as the second argument: `fromPackageJson(baseCfg, projectPath)`. A relative `projectPath` is resolved against the [`workspaceRoot`](build-process.md#the-federationoptions-object), not the directory the build starts in; the same holds for `shareAll` and `share`.
 
 ## Alternative: the `shareAll` helper
+
+> **Deprecated:** Pass `fromPackageJson(cfg)` as `shared` instead: `.skip()` replaces its `skipList` and `.override()` its `overrides`.
 
 `shareAll` is the older, object-spread style alternative to `fromPackageJson`. It also shares _every_ production dependency declared in your `package.json`, but instead of a fluent builder it returns a plain object that you spread into `shared`. Pass a single options object — these options are applied to every discovered dependency:
 
@@ -261,13 +263,11 @@ export default withNativeFederation({
     "rxjs/webSocket",
     /^@org\/internal-/,
   ],
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: "auto",
-    }),
-  },
+  shared: fromPackageJson({
+    singleton: true,
+    strictVersion: true,
+    requiredVersion: "auto",
+  }),
 });
 ```
 
@@ -317,13 +317,11 @@ By default, large shared libraries are split into chunks that load on demand. Co
 ```js
 export default withNativeFederation({
   chunks: false, // disable code-splitting for every shared entry
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: "auto",
-    }),
-  },
+  shared: fromPackageJson({
+    singleton: true,
+    strictVersion: true,
+    requiredVersion: "auto",
+  }),
 });
 ```
 
@@ -331,22 +329,11 @@ export default withNativeFederation({
 
 ```js
 export default withNativeFederation({
-  shared: {
-    ...shareAll(
-      { singleton: true, strictVersion: true, requiredVersion: "auto" },
-      {
-        overrides: {
-          "large-lib": {
-            singleton: true,
-            strictVersion: true,
-            requiredVersion: "auto",
-            chunks: false,
-            build: "package", // required for per-package chunk settings to take effect
-          },
-        },
-      },
-    ),
-  },
+  shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: "auto" })
+    .patch(["large-lib"], {
+      chunks: false,
+      build: "package", // required for per-package chunk settings to take effect
+    }),
 });
 ```
 
@@ -424,13 +411,15 @@ falling back to default-only. Named imports from this package may fail across th
 module boundary.
 ```
 
-Set the flag to `false` to skip the pass entirely — worth doing if a dependency has import side effects you don't want running at build time:
+Setting the flag to `false` skips the pass entirely:
 
 ```js
 features: {
   synthesizeCjsExports: false,
 }
 ```
+
+> **Deprecated:** The flag itself is deprecated: leave it out. If you set it to `false`, check that your packages build with it on.
 
 ## Shared mappings
 

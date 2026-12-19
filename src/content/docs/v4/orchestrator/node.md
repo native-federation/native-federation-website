@@ -27,8 +27,8 @@ await import('./server.mjs');
 
 That's the whole integration. The first call:
 
+1. Loads the manifest (from disk, http, or an inline object).
 2. Loads each remote's `remoteEntry.json` (from disk or http) and normalizes it the way the browser does, flat or dense, honouring [`feature.convertFlatSharedInfo`](configuration.md#features).
-2. Loads each remote's `remoteEntry.json` (from disk or http).
 3. Builds a W3C-spec import map exactly as the browser orchestrator does — running the same version resolver, integrity checks, and shared-scope logic.
 4. Installs a Node loader hook (`module.register`) and hands it the resolved import map over a `MessageChannel`.
 5. Resolves once the loader has acknowledged the map (10-second acknowledgement timeout, after which the call rejects).
@@ -138,7 +138,7 @@ The loader hosts a W3C-compatible import-map resolve algorithm. For every `impor
 
 1. If the specifier is a **bridged host instance** (see [below](#host-instances)), short-circuits it to a synthetic `nf-host:<specifier>` URL — these win over the import map.
 2. Otherwise walks `scopes` matching the parent URL and falls back to top-level `imports`, matching by exact specifier first then by trailing-slash prefix.
-3. With no import-map match, resolves a relative specifier (a sibling chunk) against its parent, and passes an absolute `http(s)://` specifier through as-is. When Node hands over an empty `parentURL`, the last remote module the loader fetched stands in as the parent.
+3. With no import-map match, resolves a relative specifier (a sibling chunk) against its parent, and passes an absolute `http(s)://` specifier through as-is. A bare specifier imported from an http(s) module that the import map doesn't cover fails with `Unable to resolve '<spec>' imported from <parent>: not in the import map`.
 4. Short-circuits any `http(s)://` result, and passes everything else on to the default resolver.
 
 Only federated modules — import-map targets and the relative chunks they import — are marked as ESM. Everything else, such as the host's own npm dependencies, keeps Node's own format detection, so a package that resolves to CommonJS (rxjs 7 under the `node` condition, for one) loads as CommonJS.
@@ -146,7 +146,7 @@ Only federated modules — import-map targets and the relative chunks they impor
 The `load` hook then handles three cases:
 
 - `nf-host:<spec>` → synthesizes a tiny ES module re-exporting from the host's instance (see [below](#host-instances)).
-- `http(s)://…` → short-circuits the default loader and fetches the source over the wire.
+- `http(s)://…` → short-circuits the default loader and fetches the source over the wire. A remote module that doesn't respond within 30 s fails the import with an error naming the URL, instead of hanging. A URL served by the same Node process can never answer, since that process is waiting on the import.
 - `file://` / `node:` / everything else → falls through normally.
 
 Both the import map and the host-instance set are pushed to the loader thread over the `MessageChannel` (`set-import-map` → `import-map-applied`, `set-host-instances` → `host-instances-applied`). The import map can be updated at any time after the initial install — e.g. when you add a new remote via `initRemoteEntry(...)` — and the loader picks up the new map on the next resolution. Updates are serialized: each post waits for the previous one to be acknowledged before posting.
@@ -164,9 +164,11 @@ Set it in `options.hostInstances`:
 
 | Form | Meaning |
 |---|---|
-| `'all'` | Every singleton in the host remote entry. Reads `hostRemoteEntry`, takes every entry point of each shared dep marked `singleton` (e.g. `@angular/core/rxjs-interop` beside `@angular/core`), and `await import(...)`s it in the orchestrator's realm. Used by the Angular adapter's prod preload. |
-| `{ include?, exclude?, load? }` | Same auto-derivation, optionally filtered per entry point, with a custom `load`. Dev passes `{ load: (s) => import(s) }` so capture happens through the *host* realm (e.g. Vite's SSR graph), not the orchestrator's. |
+| `'all'` | Every singleton in the host remote entry. Reads `hostRemoteEntry`, takes every entry point of each shared dep marked `singleton` (e.g. `@angular/core/rxjs-interop` beside `@angular/core`), and `await import(...)`s it in the orchestrator's realm. |
+| `{ include?, exclude?, load? }` | Same auto-derivation, optionally filtered per entry point, with a custom `load`. Dev passes `{ load: (s) => import(s) }` so capture happens through the *host* realm (e.g. Vite's SSR graph), not the orchestrator's. A custom `load` only matters when the host entry is bundled. |
 | explicit map | A `Record<specifier, namespace>` you supply directly. |
+
+The auto-derived forms with the default `load`, and an `import()` in an explicit map, run before the import map exists, so each import resolves to whatever `node_modules` holds: use them only for an unbundled dev host, never in production or an `--import` preload.
 
 What `initNodeFederation` does when `hostInstances` is set (before the main init flow):
 

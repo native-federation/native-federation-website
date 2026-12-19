@@ -152,6 +152,8 @@ A custom `preloadModulesFn` may receive the same URLs more than once, for exampl
 
 To turn preloading off, pass `preloadModulesFn: noPreload` (exported from `/options`, like `preloadInDOM`).
 
+Under a nonce-based CSP without `'strict-dynamic'`, the default import map and preload elements are blocked; see [Nonce-based CSP](security.md#csp-nonces) for setters that add the nonce.
+
 ## <a id="logging"></a> 3. Logging
 
 Diagnostics for both development and production. Ships with two built-in loggers and accepts any object that matches the `Logger` interface.
@@ -215,10 +217,15 @@ type ModeOptions = {
     overrideCachedRemotesIfURLMatches?: boolean;
     cacheTag?: string;
     mergeManifests?: boolean;
-    enableDebugging?: boolean;
+    enableDebugging?: boolean; // deprecated: use devtools.preferDevBuilds
   };
   feature?: {
     convertFlatSharedInfo?: boolean;
+  };
+  devtools?: {
+    enable?: boolean;
+    preferDevBuilds?: boolean;
+    transformRemoteEntryFn?: (entry: RemoteEntry) => RemoteEntry | Promise<RemoteEntry>;
   };
 };
 ```
@@ -250,7 +257,7 @@ The profile controls _how_ the resolver picks winners and _whether_ it refreshes
 | `profile.overrideCachedRemotesIfURLMatches` | `false`       | By default, a cached remote is only overridden when its URL changed. Set this to `true` to force refetch even when the URL is identical. Without it, a remote redeployed at the same URL keeps its stored `remoteEntry.json` over a persisted cache, even with a `cacheTag`; deploy each build at its own URL, or enable this. Has no effect under `overrideCachedRemotes: 'never'`. |
 | `profile.cacheTag`                          | _none_        | When set, appended as a `?cacheTag=<value>` query parameter to **every** remote's `remoteEntry.json` request, letting you bust HTTP caches across all remotes at once. The host's own `hostRemoteEntry.cacheTag` takes precedence for the host entry when both are set. |
 | `profile.mergeManifests`                    | `true`        | When `true`, every page's manifest adds to what storage keeps, so remotes from other pages (and ones loaded through `initRemoteEntry`) stay available. Set `false` only when every page passes the same complete manifest: an init then drops the stored remotes its manifest doesn't list, so a remote removed from the manifest stops being served on the next page. See [Remotes a manifest no longer lists](version-resolver.md#remotes-a-manifest-no-longer-lists). |
-| `profile.enableDebugging`                   | `false`       | Development only. When `true`, `initFederation` ranks a copy built in dev mode right after the host when it picks the basis of a shared version, so the remote you are working on serves a package a static sibling of the same version would otherwise serve. On a reload the dev build serves only when the remotes are refetched (`overrideCachedRemotesIfURLMatches`) or storage is in `globalThis`. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
+| `profile.enableDebugging`                   | `false`       | **Deprecated:** use [`devtools.preferDevBuilds`](#devtools). It still works as before, and turns on dev-build preference on its own, even with `devtools.enable: false`. Development only. When `true`, `initFederation` ranks a copy built in dev mode right after the host when it picks the basis of a shared version, so the remote you are working on serves a package a static sibling of the same version would otherwise serve. On a reload the dev build serves only when the remotes are refetched (`overrideCachedRemotesIfURLMatches`) or storage is in `globalThis`. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
 
 `overrideCachedRemotes` values:
 
@@ -265,6 +272,42 @@ Opt-in behaviors that change how shared externals are processed and stored.
 | Option                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `feature.convertFlatSharedInfo` | `false` | Opts into runtime densification of a remote's shared externals. A core build with [`denseExternals`](../core/configuration.md#feature-flags) on emits `DenseSharedInfo` (a per-package `entries` map covering primary **and** secondary entrypoints) natively, and those pass through unchanged. For flat remote builds that emit one flat `SharedInfo` per entrypoint, enabling this groups secondary entrypoints under their parent package (by npm scope) so they resolve as one shared external. See [Version Resolver — Secondary entrypoints](version-resolver.md#secondary-entrypoints). |
+
+### <a id="devtools"></a> Devtools
+
+_`devtools.enable` and `devtools.preferDevBuilds` since 4.11.0; `devtools.transformRemoteEntryFn` since 4.10.2._ Everything in this group is for development and debugging. The defaults change nothing. `devtools.enable` switches the whole group off: set it to `false` on a page that should expose no diagnostic surface, such as production.
+
+| Option                            | Default     | Description |
+| --------------------------------- | ----------- | ----------- |
+| `devtools.enable`                 | `true`      | Publishes [`globalThis.__NF_ORCHESTRATOR__`](#storage-pointer) and allows the options below. When `false`, nothing is published and the options below are ignored, with a warning. |
+| `devtools.preferDevBuilds`        | `false`     | Replaces `profile.enableDebugging`. Makes page-load init rank a build made in dev mode first after the host when it picks the basis of a shared version. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
+| `devtools.transformRemoteEntryFn` | _none_      | Adjusts each fetched `remoteEntry.json` before it is resolved. See [Transforming remote entries](#transforming-remote-entries). |
+
+#### <a id="transforming-remote-entries"></a> Transforming remote entries
+
+`devtools.transformRemoteEntryFn` lets the host adjust each fetched remote entry before the orchestrator checks and resolves it — for example to stop sharing packages while debugging. It runs on `initFederation`, `initRemoteEntry` and, on Node, on the host entry read for `hostInstances`.
+
+```ts
+import { initFederation } from "@softarc/native-federation-orchestrator";
+import type { TransformRemoteEntry } from "@softarc/native-federation-orchestrator/options";
+
+const unshareAll: TransformRemoteEntry = (entry) => {
+  entry.shared.forEach((shared) => (shared.singleton = false));
+  return entry;
+};
+
+initFederation("http://example.org/manifest.json", {
+  devtools: { enable: true, transformRemoteEntryFn: unshareAll },
+});
+```
+
+- Always return the entry (mutated or spread), and keep the transform idempotent: one entry may be transformed more than once.
+- Don't change `name` or `url`. Recognize the host's own entry by either; `url` may carry `?cacheTag=`.
+- A flat (pre-4.3) remote entry may list one `shared` record per entry point, so match packages by prefix (`startsWith('@angular/')`).
+- A remote served from storage isn't fetched, so it isn't transformed again. Clear the storage when you change the transform between page loads.
+- A transform that throws or returns nothing skips that remote with a warning; with `strict.strictRemoteEntry`, `initFederation` and `initRemoteEntry` reject with an `NFError` that has the failure as `cause`. On Node, a failure on the host entry read for `hostInstances` always rejects `initNodeFederation`.
+- It can't remove a remote. Filter the manifest you pass to `initFederation` instead, and set `profile.mergeManifests: false` (or keep `globalThis` storage, or set `clearStorage`) so a stored copy isn't still served.
+- On Node, `hostInstances` bridges only the host packages that are still `singleton` after the transform.
 
 ### Two ready-made profiles
 
@@ -307,7 +350,7 @@ type StorageOptions = {
 | `storage`             | `globalThisStorageEntry`  | How the cache is persisted. Built-ins: `globalThisStorageEntry`, `sessionStorageEntry`, `localStorageEntry`. Custom implementations are supported; like the built-ins, they must store a copy on `set` and return a fresh copy from `get`. |
 | `clearStorage`        | `false`                   | When `true`, `initFederation` wipes the namespace before initializing — handy for one-shot cache busts after a deploy. A cache written by another orchestrator version is always cleared once, automatically. |
 | `storageNamespace`    | `'__NATIVE_FEDERATION__'` | Namespace prefix for stored keys (e.g. `__NATIVE_FEDERATION__.remotes`). Change it to run multiple orchestrators on the same origin.                                                                         |
-| `exposeStorageGetter` | `true`                    | _Since 4.7.0._ Publishes a read-only `get(key)` on [`globalThis.__NF_ORCHESTRATOR__`](#storage-pointer). Set to `false` to keep the state of a custom storage unreadable for page scripts. |
+| `exposeStorageGetter` | `true`                    | _Since 4.7.0._ Publishes a read-only `get(key)` on [`globalThis.__NF_ORCHESTRATOR__`](#storage-pointer), unless [`devtools.enable`](#devtools) is `false`. Set to `false` to keep the state of a custom storage unreadable for page scripts. |
 
 A write the storage rejects — a full `localStorage` or `sessionStorage`, for example — is logged as a warning. That page keeps its cache in memory from then on, and the next page starts without one.
 
@@ -340,14 +383,14 @@ initFederation("http://example.org/manifest.json", {
 
 ### <a id="storage-pointer"></a> Discovering the storage from tools
 
-_Since 4.7.0._ Every `initFederation` call publishes a frozen, read-only descriptor on `globalThis.__NF_ORCHESTRATOR__`, so devtools, browser extensions and debug scripts can find the cached state without knowing the host's config:
+_Since 4.7.0._ Every `initFederation` call publishes a frozen, read-only descriptor on `globalThis.__NF_ORCHESTRATOR__`, so devtools, browser extensions and debug scripts can find the cached state without knowing the host's config. A page that should expose no diagnostic surface turns it off with `devtools: { enable: false }` (_since 4.11.0_). The descriptor looks like this:
 
 ```js
 globalThis.__NF_ORCHESTRATOR__ = {
   storage: {
     // keyed by storageNamespace; every namespace on the page is listed
     __NATIVE_FEDERATION__: {
-      version: "4.10.0", // the orchestrator that published this namespace
+      version: "4.11.0", // the orchestrator that published this namespace
       type: "localStorage", // 'globalThis' | 'localStorage' | 'sessionStorage' | 'custom'
       namespace: "__NATIVE_FEDERATION__",
       keys: ["remotes", "shared-externals", "scoped-externals", "shared-chunks", "cache-state"],
@@ -371,7 +414,7 @@ There are two ways to read the state:
 
 Each namespace carries its own `version`, because separate orchestrator bundles on one page can publish side by side. Publishing never fails `initFederation`: if the global can't be written, the descriptor is simply missing.
 
-A custom `StorageEntryCreator` reports `'custom'` unless you tag it with a `type` property — e.g. `myStorage.type = 'localStorage'` when it wraps `localStorage` with the same key layout. The published object is typed as `NFOrchestratorGlobal`, exported from `@softarc/native-federation-orchestrator/options`.
+A custom `StorageEntryCreator` (exported from `/options`, together with `StorageEntryHandler`) reports `'custom'` unless you tag it with a `type` property — e.g. `myStorage.type = 'localStorage'` when it wraps `localStorage` with the same key layout. The published object is typed as `NFOrchestratorGlobal`, exported from `@softarc/native-federation-orchestrator/options`.
 
 ## Putting it together
 

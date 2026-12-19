@@ -26,17 +26,15 @@ Every host and every remote declares a `federation.config.js`. This is the singl
 
 ```js
 // shell/federation.config.js
-import { withNativeFederation, shareAll } from '@softarc/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
 
 export default withNativeFederation({
   name: 'shell',
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: 'auto',
-    }),
-  },
+  shared: fromPackageJson({
+    singleton: true,
+    strictVersion: true,
+    requiredVersion: 'auto',
+  }),
 });
 ```
 
@@ -44,16 +42,14 @@ A minimal remote config additionally declares `exposes`:
 
 ```js
 // mfe1/federation.config.js
-import { withNativeFederation, shareAll } from '@softarc/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
 
 export default withNativeFederation({
   name: 'mfe1',
   exposes: {
     './component': './mfe1/component',
   },
-  shared: {
-    ...shareAll({ singleton: true, strictVersion: true, requiredVersion: 'auto' }),
-  },
+  shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' }),
 });
 ```
 
@@ -61,11 +57,12 @@ See [Configuration](configuration.md) for every available option.
 
 ## 3. Augment Your Build Script
 
-The `federationBuilder` exposes three calls that wrap around your existing build. The pattern is always the same:
+`federationBuilder.init()` resolves to a builder that wraps around your existing build. The pattern is always the same:
 
-1. `init(...)` — normalize the config, register a bundler adapter, compute the externals list.
-2. *Your build* — run your own bundler with `federationBuilder.externals` passed as externals.
-3. `build()` — bundle the shared dependencies and exposed modules, then write `remoteEntry.json` and the import map.
+1. `federationBuilder.init(...)` — normalize the config, register a bundler adapter, compute the externals list, and resolve to the builder.
+2. *Your build* — run your own bundler with `builder.externals` passed as externals.
+3. `builder.build()` — bundle the shared dependencies and exposed modules, then write `remoteEntry.json` and the import map.
+4. `builder.close()` — dispose the bundler adapter once you're done.
 
 ```js
 import * as esbuild from 'esbuild';
@@ -77,13 +74,12 @@ const projectName = 'shell';
 const outputPath = `dist/${projectName}`;
 
 // 1. Initialize Native Federation
-await federationBuilder.init({
+const builder = await federationBuilder.init({
   options: {
     workspaceRoot: path.join(__dirname, '..'),
     outputPath,
     tsConfig: 'tsconfig.json',
     federationConfig: `${projectName}/federation.config.js`,
-    verbose: false,
   },
   adapter: createEsBuildAdapter({ plugins: [] }),
 });
@@ -94,12 +90,15 @@ await esbuild.build({
   outdir: outputPath,
   bundle: true,
   format: 'esm',
-  external: federationBuilder.externals,
+  external: builder.externals,
 });
 
 // 3. Let the core bundle shared + exposed modules and write artifacts
-await federationBuilder.build();
+await builder.build();
+await builder.close();
 ```
+
+> **Note:** Before 4.14.0, `init()` resolved to nothing and you called `federationBuilder.build()` and read `federationBuilder.externals` directly. Those still work but are deprecated.
 
 ## 4. Serve the Output
 
@@ -108,6 +107,6 @@ After a successful build you'll find a `remoteEntry.json` alongside the bundled 
 ## Next Steps
 
 - [Configuration](configuration.md) — every option on `withNativeFederation`.
-- [Sharing Dependencies](sharing.md) — `fromPackageJson`, `shareAll`, secondary entry points.
+- [Sharing Dependencies](sharing.md) — `fromPackageJson`, secondary entry points.
 - [Build Process](build-process.md) — the full `federationBuilder` lifecycle, including watch-mode rebuilds.
 - [Build Adapters](build-adapters.md) — implement `NFBuildAdapter` to support a new bundler.

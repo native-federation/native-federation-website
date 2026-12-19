@@ -35,7 +35,7 @@ Everything else has a sensible default. The only required field is `outputPath` 
 | `workspaceRoot` | `string` | `process.cwd()` | Resolved against `cwd()`. esbuild runs from this directory, and relative `tsConfig`, `cachePath`, `outputPath`, `packageJson` and `fileReplacements` paths resolve against it. Useful when the build script runs from a monorepo root. |
 | `tsConfig` | `string` | `<workspaceRoot>/tsconfig.json` if it exists | Resolved against `workspaceRoot`. Forwarded to esbuild's `tsconfig` option for the source-code bundle, and the core reads its `paths` for [shared mappings](../../core/configuration.md#sharedmappings). Without one, esbuild finds the nearest `tsconfig.json` per file. Point it at `tsconfig.base.json` when your `paths` only live there. |
 | `cachePath` | `string` | core default | A relative path is resolved against `workspaceRoot`; an absolute path is used as-is. Otherwise the core's `getDefaultCachePath` is used. See [Caching](../../core/caching.md). |
-| `projectName` | `string` | — | Forwarded to the core; used for logging and cache scoping in multi-project workspaces. |
+| `projectName` | `string` | — | Forwarded to the core; used for logging and cache scoping in multi-project workspaces. **Deprecated in core:** set `name` in `federation.config.js`, which names the cache folder. |
 | `entryPoints` | `string[]` | — | Source entries for the federation build. Usually the files referenced by `exposes` in `federation.config.js`. |
 | `packageJson` | `string` | — | Path to the project's `package.json`, resolved against `workspaceRoot`. Without it, the `package.json` is looked up from `workspaceRoot`; set it when the project's own `package.json` lives elsewhere. |
 | `dev` | `boolean` | `false` | Enables sourcemaps and disables minification in both the source-code and node-modules esbuild contexts. Also flips the `process.env.NODE_ENV` define to `"development"`. |
@@ -44,7 +44,7 @@ Everything else has a sensible default. The only required field is `outputPath` 
 | `watcher` | `WatchPort['watch']` | Node's `fs.watch` | Swaps in another watching implementation. |
 | `verbose` | `boolean` | `false` | Sets the adapter's log level to `verbose`. Rebuild cancellations, watcher events and full error stacks are logged. |
 | `rebuildDelay` | `number` | `50` (ms) | Debounce before a rebuild fires after a file change. Clamped to a minimum of 10 ms internally. |
-| `cacheExternalArtifacts` | `boolean` | `true` | Set `false` to force the core to re-bundle shared node-modules on every build. Only useful when debugging cache issues. |
+| `cacheExternalArtifacts` | `boolean` | `true` | Set `false` to force the core to re-bundle shared node-modules on every build. Only useful when debugging cache issues. **Deprecated in core:** leave it out and delete the cache folder to force a re-bundle. |
 | `adapterConfig` | `EsBuildAdapterConfig` | `{ plugins: [] }` | esbuild-specific extension points. See [Adapter Configuration](configuration.md). |
 
 ## Return Value — `EsBuildBuilder`
@@ -81,18 +81,22 @@ Rebuild outcomes:
 
 ## Lower-Level API — `createEsBuildAdapter`
 
-If you drive `buildForFederation` / `rebuildForFederation` yourself (e.g. integrating with a custom dev server or another build tool's lifecycle), skip `runEsBuildBuilder` and construct just the adapter:
+If you drive the core build yourself (e.g. integrating with a custom dev server or another build tool's lifecycle), skip `runEsBuildBuilder` and construct just the adapter:
 
 ```ts
 import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
-import { setBuildAdapter, buildForFederation } from '@softarc/native-federation';
+import { federationBuilder } from '@softarc/native-federation';
 
-const adapter = createEsBuildAdapter({ plugins: [] }, { workspaceRoot: process.cwd() });
-setBuildAdapter(adapter);
+const builder = await federationBuilder.init({
+  options: { workspaceRoot: process.cwd(), outputPath: 'dist/mfe1', federationConfig: 'mfe1/federation.config.js' },
+  adapter: createEsBuildAdapter({ plugins: [] }, { workspaceRoot: process.cwd() }),
+});
 
-await buildForFederation(config, normalizedOptions, externals);
-await adapter.dispose();
+await builder.build();
+await builder.close();
 ```
+
+`setBuildAdapter` with `buildForFederation` / `rebuildForFederation` still works, but is deprecated in core. See [Build Process](../../core/build-process.md).
 
 The first argument is the [`EsBuildAdapterConfig`](configuration.md). The optional second argument takes `workspaceRoot`, the directory esbuild runs from; it defaults to the working directory. `runEsBuildBuilder` passes its own `workspaceRoot` here.
 

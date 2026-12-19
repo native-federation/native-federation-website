@@ -14,7 +14,7 @@ Native Federation needs to prepare all shared packages as EcmaScript modules. Th
 
 If preparation fails, it's typically because:
 
-- **Node-only package:** You're trying to share a package intended for Node.js that can't be converted to ESM. If you use `shareAll` and the package is in your `dependencies`, move it to `devDependencies` or add it to the `skip` section of your `federation.config.(m)js`.
+- **Node-only package:** You're trying to share a package intended for Node.js that can't be converted to ESM. If you share every dependency and the package is in your `dependencies`, move it to `devDependencies` or add it to the `skip` section of your `federation.config.(m)js`.
 - **Incompatible code:** The package contains code that esbuild can't convert to ESM. This shouldn't happen with packages built using the Angular CLI or Nx (ng-packagr). If it does, please report the specific package.
 
 ## How do I see which version of a shared package was actually picked — and why?
@@ -33,12 +33,11 @@ Usually, entry points are auto-detected. If a package doesn't follow standard co
 
 ```js
 export default withNativeFederation({
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: 'auto',
-    }),
+  shared: fromPackageJson({
+    singleton: true,
+    strictVersion: true,
+    requiredVersion: 'auto',
+  }).override({
     'test-pkg': {
       packageInfo: {
         entryPoint: '/path/to/test-pkg/entry.mjs',
@@ -46,7 +45,7 @@ export default withNativeFederation({
         esm: true,
       },
     },
-  },
+  }),
 });
 ```
 

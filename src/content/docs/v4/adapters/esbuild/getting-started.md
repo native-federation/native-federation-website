@@ -65,6 +65,8 @@ export default withNativeFederation({
 });
 ```
 
+`shareAll` is deprecated in core; the equivalent with `fromPackageJson(...).skip(REACT_SKIP_LIST).patch(['react', 'react-dom'], { includeSecondaries: { keepAll: true } })` is shown in [Sharing React](react-interop.md#sharing-react).
+
 A few things are specifically shaped for React; the rest is standard federation config — see [federation.config.js](../../core/configuration.md) for the full schema.
 
 - `react` and `react-dom` are pinned as **singletons** with `includeSecondaries: { keepAll: true }` — React's internal sub-modules (`react/jsx-runtime`, `react-dom/client`, …) must all resolve to the same copy.
@@ -140,7 +142,7 @@ The host page declares the remotes, pulls in the orchestrator runtime, and mount
     </script>
 
     <!-- 3. Include the orchestrator runtime -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.10.0/quickstart.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/quickstart.mjs"></script>
   </head>
   <body>
     <!-- 4. Use your loaded components -->

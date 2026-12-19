@@ -41,15 +41,15 @@ The options object tells the adapter exactly what to compile in a given phase:
 | `outdir` | `string` | Absolute output directory. |
 | `mappedPaths` | `PathToImport` | Resolved tsconfig path mappings relevant to this build. |
 | `kind` | `'shared' \| 'mapping' \| 'exposed'` | Which kind of bundle this is: shared npm externals, shared mapped paths or exposed modules. |
-| `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` when compiling exposed modules or shared mapped paths. Removed in v5. |
+| `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` when compiling exposed modules or shared mapped paths. |
 | `platform` | `'browser' \| 'node'` | Target platform. |
 | `tsConfigPath` | `string` | Path to the `tsconfig.json` to use, as configured. A relative path is relative to `workspaceRoot`. |
 | `dev` | `boolean` | Development build (source maps, no minify). |
 | `watch` | `boolean` | Opt in to watch-mode behavior. |
 | `chunks` | `boolean` | Enable code-splitting. |
-| `optimizedMappings` | `boolean` | Deprecated and unused; removed in v5. |
+| `optimizedMappings` | `boolean` | Deprecated — it repeats `features.ignoreUnusedDeps`; use an option of your own adapter. |
 | `hash` | `boolean` | Append a content hash to output filenames. |
-| `cache` | `FederationCache` | Shared federation cache — adapters may store bundler-specific state on its `bundlerCache` slot. |
+| `cache` | `FederationCache` | Shared federation cache. Its `bundlerCache` slot is unset when built through `federationBuilder`, so keep bundler-specific state in the adapter itself. |
 
 ## `NFBuildAdapterResult`
 
@@ -66,16 +66,16 @@ Files go flat into `outdir`. Setting `entry` tells the core which entry each out
 
 ## Registering an Adapter
 
-Adapters are registered either by passing them to `federationBuilder.init`:
+Register an adapter by passing it to `federationBuilder.init`:
 
 ```js
-await federationBuilder.init({
+const builder = await federationBuilder.init({
   options: { /* ... */ },
   adapter: createEsBuildAdapter({ plugins: [] }),
 });
 ```
 
-… or imperatively via `setBuildAdapter`, when you drive the lower-level API directly:
+`init` merges the adapter's own `externals` into the config. The lower-level API that registers an adapter imperatively via `setBuildAdapter` is deprecated; use `federationBuilder.init()` instead:
 
 ```js
 import { setBuildAdapter, buildForFederation, normalizeFederationOptions, getExternals } from '@softarc/native-federation';

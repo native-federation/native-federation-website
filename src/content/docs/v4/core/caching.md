@@ -34,7 +34,7 @@ Each bundle owns its own cache key, so bumping one isolated package doesn't inva
 By default the cache lives under the workspace's `node_modules` folder, isolated per project (by the `name` field in `federation.config.js`):
 
 ```
-node_modules/.cache/native-federation/<projectName>/
+node_modules/.cache/native-federation/<name>/
 ```
 
 Inside you'll find one `.meta.json` per bundle, each next to a folder of the same name that holds that bundle's emitted files:
@@ -150,21 +150,9 @@ The `dev` flag is folded into the checksum and the filename (`browser-shared-dev
 
 ## Controlling the cache
 
-Caching is on by default. Toggle it on `FederationOptions`:
+Caching is on by default, in the default cache folder. To rebuild the shared bundles, [delete the cache folder](#invalidation--recovery). The `cacheExternalArtifacts: false` option on `FederationOptions` still turns the cache off, but is deprecated.
 
-```js
-await federationBuilder.init({
-  options: {
-    workspaceRoot: __dirname,
-    outputPath: 'dist/mfe1',
-    federationConfig: 'mfe1/federation.config.js',
-    cacheExternalArtifacts: true,   // default; set to false to opt out
-  },
-  adapter: createEsBuildAdapter({ plugins: [] }),
-});
-```
-
-For tighter control — e.g. sharing cache state across multiple builds in the same process — construct a cache yourself and thread it through the low-level API:
+To keep the cache somewhere else, construct a cache yourself and thread it through the low-level API. This API is deprecated in favour of `federationBuilder.init()`, which always uses the default folder; a custom folder is the one thing it still covers:
 
 ```js
 import {
@@ -181,11 +169,19 @@ const externals = getExternals(config);
 await buildForFederation(config, options, externals);
 ```
 
-Adapters use the `bundlerCache` slot on `FederationCache` to persist bundler-specific state (e.g. an esbuild `context`) across rebuilds — one more layer of warm-start work on top of the file-level cache described here.
+With the low-level API, adapters use the `bundlerCache` slot on `FederationCache` to persist bundler-specific state (e.g. an esbuild `context`) across rebuilds — one more layer of warm-start work on top of the file-level cache described here.
 
 ## Invalidation & recovery
 
-The checksum covers the packages in a bundle, their installed versions, their sharing metadata, its `chunks` setting, the feature flags and the adapter's options — so most edits that change the output invalidate the cache on their own.
+The checksum covers the packages in a bundle, their installed versions, their sharing metadata, its `chunks` setting, the feature flags and the adapter's options — so most edits that change the output invalidate the cache on their own. Since 4.14.0 a hit is also checked against the installed versions of the dependencies a shared bundle inlines, so upgrading one of those rebuilds the bundle too. Moving the workspace or reinstalling the same tree still hits.
+
+A few cases still keep a stale hit, and need the cache folder deleted:
+
+- a dependency edited in place under the same version, such as a patched or npm-linked package;
+- a move between several installed copies of the same version (for example after a dedupe);
+- an inlined package that no `package.json` on the way declares.
+
+Two builds of the same project running at the same time can also delete each other's files and fail.
 
 If a build ever produces surprising output and you suspect a stale entry, wipe the cache folder and let the next build recreate it:
 
@@ -214,7 +210,7 @@ The alternative would be an output directory whose `remoteEntry.json` advertises
 
 ## Observability
 
-Run with `verbose: true` on `FederationOptions` to see the cache decisions inline with the build:
+Turn on verbose logging to see the cache decisions inline with the build. Call `setLogLevel('verbose')` from `@softarc/native-federation/internal` before `init()`. (`verbose` on `FederationOptions` is deprecated, and core itself doesn't read it; adapter builders such as `runEsBuildBuilder` turn their own `verbose` option into this call.)
 
 ```
 DBG! 00:00:387.914ms - To load the federation config.

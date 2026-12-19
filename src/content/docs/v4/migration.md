@@ -83,7 +83,7 @@ module.exports = withNativeFederation({
 ```js
 import {
   withNativeFederation,
-  shareAll,
+  fromPackageJson,
 } from "@softarc/native-federation/config";
 
 export default withNativeFederation({
@@ -93,23 +93,10 @@ export default withNativeFederation({
     "./Component": "./src/bootstrap.ts",
   },
 
-  shared: {
-    // shareAll still works. In v4 you can also merge per-package overrides
-    // straight into the shareAll call — no need for a trailing share(...).
-    ...shareAll(
-      { singleton: true, strictVersion: true, requiredVersion: "auto" },
-      {
-        overrides: {
-          "@angular/core": {
-            singleton: true,
-            strictVersion: true,
-            requiredVersion: "auto",
-            includeSecondaries: { keepAll: true },
-          },
-        },
-      },
-    ),
-  },
+  // shareAll still works, but is deprecated.
+  // fromPackageJson shares the same dependencies; .patch() replaces share(...).
+  shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: "auto" })
+    .patch(["@angular/core"], { includeSecondaries: { keepAll: true } }),
 
   skip: ["rxjs/ajax", "rxjs/fetch", "rxjs/testing", "rxjs/webSocket"],
 

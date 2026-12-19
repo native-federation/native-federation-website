@@ -6,19 +6,20 @@
 
 ## `@softarc/native-federation`
 
-Build-time API — everything you need to drive a federation build.
+Build-time API — everything you need to drive a federation build. Everything here except `federationBuilder` and its types is deprecated: use `federationBuilder.init()` and the builder it resolves to.
 
 | Export | Kind | Summary |
 | --- | --- | --- |
-| `federationBuilder` | object | High-level builder with `init`, `build`, `close` and the `externals` / `config` / `federationInfo` / `outputFiles` / `adapterData` accessors. See [Build Process](build-process.md). |
-| `setBuildAdapter(adapter)` | function | Register a bundler adapter imperatively. `federationBuilder.init` calls this for you. |
-| `buildForFederation(config, options, externals, signal?)` | function | Full build — bundles shared externals, mapped paths and exposed modules, then writes `remoteEntry.json` and the import map. |
-| `rebuildForFederation(config, options, externals, modifiedFiles, signal?)` | function | Incremental rebuild. `federationBuilder.build` dispatches to this after the first full build. |
+| `federationBuilder` | object | Its `init()` resolves to a `FederationBuilder` with `build`, `close` and the `externals` / `config` / `options` / `federationInfo` / `outputFiles` / `adapterData` accessors. The same methods and accessors on `federationBuilder` itself are deprecated. See [Build Process](build-process.md). |
+| `FederationBuilder` | type | What `federationBuilder.init()` resolves to. _Added in 4.14.0._ |
+| `setBuildAdapter(adapter)` | function | Deprecated. Register a bundler adapter imperatively. `federationBuilder.init` calls this for you. |
+| `buildForFederation(config, options, externals, signal?)` | function | Deprecated. Full build — bundles shared externals, mapped paths and exposed modules, then writes `remoteEntry.json` and the import map. |
+| `rebuildForFederation(config, options, externals, modifiedFiles, signal?)` | function | Deprecated. Incremental rebuild. `builder.build()` dispatches to this after the first full build. |
 | `bundleExposedAndMappings(config, options, externals, ...)` | function | Deprecated — a step of `buildForFederation` / `rebuildForFederation`. Bundles just the exposed modules and shared mapped paths. |
-| `createFederationCache(cachePath, bundlerCache?)` | function | Construct a `FederationCache` — use this to share cache state across multiple builds. |
-| `getExternals(config)` | function | Derive the list of externals (package names) from a normalized config. |
-| `normalizeFederationOptions(options, cache?, fromAdapter?)` | function | Load and normalize the federation config and options, returning both. The low-level entry the `federationBuilder` calls internally. `fromAdapter.externals` merges an adapter's own [externals](../adapters/build-your-own.md#1-the-contract) into `config.externals`. |
-| `writeFederationInfo(info, options)` | function | Deprecated — `buildForFederation` writes `remoteEntry.json`. Write a `FederationInfo` object to `remoteEntry.json`. |
+| `createFederationCache(cachePath, bundlerCache?)` | function | Deprecated. Construct a `FederationCache`. Only needed for a cache folder other than the default, which `federationBuilder.init()` always uses. |
+| `getExternals(config)` | function | Deprecated — read `externals` on the builder. Derive the list of externals (package names) from a normalized config. |
+| `normalizeFederationOptions(options, cache?, fromAdapter?)` | function | Deprecated. Load and normalize the federation config and options, returning both. The low-level entry the `federationBuilder` calls internally. `fromAdapter.externals` merges an adapter's own [externals](../adapters/build-your-own.md#1-the-contract) into `config.externals`. |
+| `writeFederationInfo(info, options)` | function | Deprecated — the builder's `build()` writes `remoteEntry.json`. Write a `FederationInfo` object to `remoteEntry.json`. |
 | `BuildHelperParams` | type | Argument type for `federationBuilder.init`. |
 
 ## `@softarc/native-federation/config`
@@ -28,10 +29,10 @@ Configuration DSL used inside `federation.config.js`.
 | Export | Kind | Summary |
 | --- | --- | --- |
 | `withNativeFederation(config)` | function | Normalize a user-supplied `FederationConfig` — applies defaults, prepares the skip list, resolves mapped paths. |
-| `fromPackageJson(baseCfg?, projectPath?)` | function | Recommended dep-sharing builder. Shares all `package.json` deps (without `baseCfg`, as strict singletons with `build: 'package'`) and returns a fluent builder (`.only` / `.skip` / `.override` / `.patch`) that `shared` accepts as is. `.filter` is an alias of `.only`; `.get` is deprecated. |
-| `shareAll(options, opts?)` | function | Share every dependency found in `package.json`. Accepts `overrides` for per-package deviation. |
+| `fromPackageJson(baseCfg?, projectPath?)` | function | Recommended dep-sharing builder. Shares all `package.json` deps (without `baseCfg`, as strict singletons with `build: 'package'`) and returns a fluent builder (`.only` / `.skip` / `.override` / `.patch`) that `shared` accepts as is. `.filter` (an alias of `.only`) and `.get` are deprecated. |
+| `shareAll(options, opts?)` | function | Deprecated — pass `fromPackageJson(cfg)` as `shared`, with `.skip()` / `.override()`. Share every dependency found in `package.json`. Accepts `overrides` for per-package deviation. |
 | `share(entries, projectPath?, skipList?)` | function | Deprecated — use `fromPackageJson().only([...]).override({...})`. Share a hand-picked set of packages with per-entry options. |
-| `mappingsFromWorkspace(baseCfg?)` | function | Builder for `sharedMappings` — `.only()` (or its alias `.filter()`) narrows the selection, `.patch()` annotates a subset, `.package()` declares a package boundary, `.get()` returns the entry array (optional). See [sharedMappings](configuration.md#mappingsfromworkspace). |
+| `mappingsFromWorkspace(baseCfg?)` | function | Builder for `sharedMappings` — `.only()` (or its deprecated alias `.filter()`) narrows the selection, `.patch()` annotates a subset, `.package()` declares a package boundary, `.get()` returns the entry array (optional). See [sharedMappings](configuration.md#mappingsfromworkspace). |
 | `setInferVersion(fn)` | function | Deprecated — set `requiredVersion: 'auto'` on the shared entry. Override how shared-dependency versions are inferred for `requiredVersion: 'auto'`. |
 | `findRootTsConfigJson()` | function | Deprecated — core resolves the tsconfig itself. Locate the root `tsconfig.base.json` or `tsconfig.json` — the fallback for mapped-path resolution when no build `tsConfig` is given. |
 | `DEFAULT_SKIP_LIST` | const | The baseline skip list `withNativeFederation` merges with your `skip`. |
@@ -40,14 +41,13 @@ Configuration DSL used inside `federation.config.js`.
 
 TypeScript contracts — types only. Useful when authoring an adapter or integrating at the type level.
 
-- `FederationConfig`, `SharedMappingEntry`, `SharedMappingPackageEntry`, `MappingConfigInput` — the config a shared mapping takes
+- `FederationConfig`, `SharedMappingEntry`, `MappingConfigInput` — the config a shared mapping takes. `SharedMappingPackageEntry` is deprecated: use `mappingsFromWorkspace().package(prefix, cfg)`
 - `ConfigBuilder`, `PackageJsonExternalsBuilder`, `WorkspaceMappingsBuilder` — the builder types `fromPackageJson` and `mappingsFromWorkspace` return. `shared` and `sharedMappings` accept any `ConfigBuilder` in place of its value
 - `ExternalConfig`, `SharedExternalsConfig`, `ShareExternalsOptions`, `ShareAllExternalsOptions`, `IncludeSecondariesOptions` — the two `Share*Options` input types accept the [object form of `requiredVersion`](sharing.md#choosing-the-emitted-range)
 - `FederationOptions`, `NormalizedFederationOptions`
 - `NFBuildAdapter`, `NFBuildAdapterOptions`, `NFBuildAdapterResult`, `NFBundleKind`, `NFAdapterInput`, `EntryPoint`, `ExternalsCacheKey`
-- `FederationInfo`, `SharedInfo`, `ExposesInfo`, `ChunkInfo`, `ChunkMap`, `IntegrityMap`, `OutputFile` — `ChunkMap` is the shape of an exposed module's [`chunks`](artifacts.md#exposed-module-chunks)
-- Deprecated: `NFBuildAdapterContext` (core never reads it), `ArtifactInfo` (only `bundleExposedAndMappings` returns it) and `FederationManifest` (the orchestrator has its own type)
-- `FederationCache`
+- `FederationInfo` (with the optional app [`version`](configuration.md#version) since 4.14.0), `SharedInfo`, `ExposesInfo`, `ChunkInfo`, `ChunkMap`, `IntegrityMap`, `OutputFile` — `ChunkMap` is the shape of an exposed module's [`chunks`](artifacts.md#exposed-module-chunks)
+- Deprecated: `NFBuildAdapterContext` (core never reads it), `ArtifactInfo` (only `bundleExposedAndMappings` returns it), `FederationManifest` (the orchestrator has its own type), `NFAdapterInput` (set `externals` on the adapter) and `FederationCache` (`federationBuilder` owns the cache)
 - `SkipList`, `SkipListEntry`, `SkipFn`, `PreparedSkipList`
 - `BuildNotificationOptions`, `BuildNotificationType`
 
@@ -59,9 +59,9 @@ Utility exports intended for adapter authors. Treated as semi-public; breaking c
 - `getChecksum` / `getDefaultCachePath` cache helpers, and the deprecated `hashFile`,
 - `toDiskCase(path)`, which returns a path in the casing it has on disk,
 - `inferProjectPath(projectPath?)`, which resolves a `projectPath` the way `fromPackageJson()` does (against `workspaceRoot`), for a config helper that reads one while the config evaluates,
-- `collectOutputFiles(federationCache)`, the list behind `federationBuilder.outputFiles`,
+- `collectOutputFiles(federationCache)`, the list behind the builder's `outputFiles`,
 - `matchesExternal`, the rule core reads `external` by — for a bundler whose own externals matching differs,
-- the `logger` and `setLogLevel`,
+- the `logger` and `setLogLevel` (`setLogLevel('verbose')` replaces the deprecated `verbose` build option),
 - the `RebuildQueue`,
 - the `NfFileWatcher` contract and the `createNfWatcher` / `syncNfFileWatcher` implementations, plus `linkedSharedDirs` / `sharedMappingDirs` for deciding what to watch. `createNfWatcher` also takes a `watch` option — the `WatchPort['watch']` signature, exported alongside `WatchPort` / `WatchHandle` — so a host that already ships a watcher can hand its own in,
 - `createMappingImportResolver` and its `MappingImportResolver` type — see the note below,

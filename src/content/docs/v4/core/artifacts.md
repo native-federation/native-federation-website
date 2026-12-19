@@ -2,7 +2,7 @@
 
 > The files Native Federation Core emits — remoteEntry.json, importmap.json and the federation cache layout.
 
-After `federationBuilder.build()` finishes, the `outputPath` contains a handful of files that together form the contract between host, remote and runtime.
+After `builder.build()` finishes, the `outputPath` contains a handful of files that together form the contract between host, remote and runtime.
 
 ## Output Layout
 
@@ -26,6 +26,7 @@ The remote's public manifest. Hosts fetch it when loading a remote:
 interface FederationInfo {
   $version?: string; // manifest format marker
   name: string;
+  version?: string; // the app's own version, when the config sets `version` (4.14.0+)
   exposes: ExposesInfo[];
   shared: SharedInfo[];
   chunks?: Record<string, string[]>;
@@ -83,6 +84,8 @@ type ChunkMap = Record<string, { file: string; initial?: true }>; // keyed by im
 Every `remoteEntry.json` is written with `$version: "v4"` as its first key. It identifies the manifest format so a consumer — the orchestrator, a tool reading manifests, a future major — can branch on the format it was handed instead of inferring it from which fields happen to be present.
 
 It is purely informational: v4 runtimes ignore it, and a manifest without the key stays valid.
+
+Don't confuse it with `version`, the app's own version, which the build writes after `name` when you set the [`version`](configuration.md#version) option. _Added in 4.14.0._
 
 ## `importmap.json`
 
@@ -233,4 +236,4 @@ type FederationCache<TBundlerCache = unknown> = {
 };
 ```
 
-Construct one with `createFederationCache(path)` when you need full control over the lifecycle. Adapters use the `bundlerCache` slot to thread their own state (esbuild `context`, compile graphs, …) across rebuilds. For the checksum, the on-disk layout and how cache hits are decided, see [Caching](caching.md).
+`federationBuilder` creates and owns the cache. The deprecated `createFederationCache(path)` is only needed for a cache folder other than the default. Under `federationBuilder` the `bundlerCache` slot is unset, so adapters keep their own state (esbuild `context`, compile graphs, …) across rebuilds. For the checksum, the on-disk layout and how cache hits are decided, see [Caching](caching.md).

@@ -72,7 +72,7 @@ The source-code phases (the last two families) are special: the core keeps their
 | `external` | `string[]` | Modules the bundler must _not_ inline. A name also covers its subpaths and `*` is a wildcard, matched against the specifier as written; a match stays as written. A bundler whose externals match exactly has to widen them — `matchesExternal` from `@softarc/native-federation/internal` implements the core's rule. |
 | `outdir` | `string` | Absolute target directory for emitted files. For externals it points at that bundle's folder in the cache directory; for the source-code phases it's the project's resolved `outputPath`. |
 | `kind` | `'shared' \| 'mapping' \| 'exposed'` | Which family of phases this is (see §2). |
-| `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` for the source-code phases. Removed in v5. |
+| `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` for the source-code phases. |
 | `platform` | `'browser' \| 'node'` | Forwarded to the bundler's platform setting. |
 | `hash` | `boolean` | If `true`, append a content hash to emitted filenames. The core uses the filename you emit to populate `remoteEntry.json`. |
 | `dev` | `boolean` | Enable sourcemaps, disable minification, set `process.env.NODE_ENV` to `"development"`. |
@@ -80,12 +80,12 @@ The source-code phases (the last two families) are special: the core keeps their
 | `chunks` | `boolean` | Informational. The core decides how to wire chunks into `remoteEntry.json`; your job is to emit them and return them in `NFBuildAdapterResult[]`. |
 | `tsConfigPath` | `string?` | Passed through as the user configured it; resolve a relative path against `workspaceRoot`. Wire into your TypeScript pipeline (esbuild: `tsconfig`; swc: its config; Vite: forward to its esbuild options). |
 | `mappedPaths` | `PathToImport` | Resolved `tsconfig` path aliases. Honor these so shared-mapping entries resolve to the same file your app resolves them to. |
-| `optimizedMappings` | `boolean?` | Deprecated and unused; removed in v5. |
-| `cache` | `FederationCache<TBundlerCache>` | Shared cache object. `cache.bundlerCache` is the only field adapters should touch — see §6. The bundler cache. |
+| `optimizedMappings` | `boolean?` | Deprecated — it repeats `features.ignoreUnusedDeps`; use an option of your own adapter. |
+| `cache` | `FederationCache<TBundlerCache>` | Shared cache object. `cache.bundlerCache` is the only field adapters should touch, and it is undefined under `federationBuilder` — see §6. |
 
 ## 4. What `build()` must return
 
-Every emitted file — entry, chunk, `.map`, assets such as an extracted `.css` — goes into the returned `NFBuildAdapterResult[]` with an _absolute_ `fileName`, on every rebuild too, not only the files that changed. Don't try to filter chunks or sourcemaps yourself: the core hashes, scans and lists exactly what you return ([`federationBuilder.outputFiles`](../core/build-process.md#accessors-on-federationbuilder)), so a file left out goes unchecked.
+Every emitted file — entry, chunk, `.map`, assets such as an extracted `.css` — goes into the returned `NFBuildAdapterResult[]` with an _absolute_ `fileName`, on every rebuild too, not only the files that changed. Don't try to filter chunks or sourcemaps yourself: the core hashes, scans and lists exactly what you return ([`outputFiles`](../core/build-process.md#builder-accessors) on the builder), so a file left out goes unchecked.
 
 Write every file flat into `outdir`. The core knows each file by its base name there, so one written into a subfolder fails the build as missing.
 
@@ -109,11 +109,11 @@ If `opts.signal` aborts:
 ## 5. `dispose()` semantics
 
 - `dispose(name)` — close a single phase's context. Called at the end of every externals phase.
-- `dispose()` with no argument — shut everything down. Called from `federationBuilder.close()` or the equivalent in your builder. If your bundler has a daemon (like esbuild), stop it here.
+- `dispose()` with no argument — shut everything down. Called from `builder.close()` or the equivalent in your builder. If your bundler has a daemon (like esbuild), stop it here.
 
 ## 6. The bundler cache
 
-`options.cache.bundlerCache` is a persistent bag of state the core hands you across rebuilds. The core doesn't look inside it — it's yours. The esbuild adapter uses a `Map<string, unknown>` where the keys are the absolute paths of every input file esbuild's `metafile` reported, and the values are `null` (only the key set matters).
+`options.cache.bundlerCache` is a persistent bag of state the core hands you across rebuilds. The core doesn't look inside it — it's yours. When built through `federationBuilder.init()`, `bundlerCache` is undefined: keep this state in the adapter instance itself. Only the deprecated low-level API with `createFederationCache(path, bundlerCache)` fills it. The esbuild adapter uses a `Map<string, unknown>` where the keys are the absolute paths of every input file esbuild's `metafile` reported, and the values are `null` (only the key set matters).
 
 Populate it on every successful build; invalidate entries for `modifiedFiles` at the start of each rebuild so stale caches don't mask a changed file.
 
@@ -332,7 +332,7 @@ Simplest case — you just want the federation artifacts written once:
 import { federationBuilder } from '@softarc/native-federation';
 import { createMyAdapter } from './my-adapter';
 
-await federationBuilder.init({
+const builder = await federationBuilder.init({
   options: {
     workspaceRoot: process.cwd(),
     outputPath: 'dist/mfe1',
@@ -342,16 +342,18 @@ await federationBuilder.init({
   adapter: createMyAdapter(),
 });
 
-// Build the app itself with federationBuilder.externals marked external.
-await myAppBundler.build({ external: federationBuilder.externals });
+// Build the app itself with builder.externals marked external.
+await myAppBundler.build({ external: builder.externals });
 
-await federationBuilder.build();
-await federationBuilder.close();
+await builder.build();
+await builder.close();
 ```
 
 ## 14. Wiring it into a watch-mode builder
 
 If you want the same ergonomics as `runEsBuildBuilder` — a single call that runs the initial build, wires up the watcher and rebuild queue, and returns a `close()` handle — this is the shape to copy. Everything imported from `@softarc/native-federation/internal` is shipped specifically for adapter authors.
+
+The example drives the low-level API, deprecated in core, because it keeps the cache in a folder of its own and shares a `bundlerCache` with the watcher. Without those needs, `federationBuilder.init()` and `builder.build({ modifiedFiles, signal })` run the same rebuild loop.
 
 ```ts
 import {
@@ -444,7 +446,7 @@ That's the whole watch-mode machinery. If you squint it's 40 lines of glue: `cre
 - **Returning only the changed files on a rebuild.** Return the full set every time; a file missing from the result drops out of `outputFiles` and integrity.
 - **Not forwarding `signal`.** Without this, `RebuildQueue` will still fire the next rebuild, but the previous one runs to completion in parallel and wastes CPU — and in the worst case overwrites the newer output.
 - **Skipping `syncNfFileWatcher` after rebuild.** New dynamic imports that land in the source graph after the first build won't be watched until you re-sync. Symptom: edits to a newly-imported file don't trigger a rebuild.
-- **Keeping state on the adapter instance instead of the cache.** The core can recreate the adapter between builds; long-lived state belongs in `options.cache.bundlerCache`.
+- **Relying on `options.cache.bundlerCache` under `federationBuilder`.** It is undefined there, so keep long-lived state on the adapter instance.
 - **Reading a `projectPath` in a config helper of your own.** Resolve it with `inferProjectPath` from `@softarc/native-federation/internal`, so it reads the same folder as `fromPackageJson()` (relative to `workspaceRoot`, not the working directory).
 - **Forgetting to call `dispose()` without a name.** Many bundlers leak a subprocess (esbuild's service, swc's worker pool). Call `dispose()` on process exit.
 

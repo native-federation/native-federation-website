@@ -157,7 +157,7 @@ The plugin resets its state at the start of every build, so an edited barrel is 
 
 ## Skip Lists
 
-The adapter ships two ready-made skip lists to pass as `skipList` to the core's `shareAll` or `share`, or to `fromPackageJson(...).skip(...)`:
+The adapter ships two ready-made skip lists to pass to `fromPackageJson(...).skip(...)`, or as `skipList` to the core's deprecated `shareAll` or `share`:
 
 | Export | Entry point | Contents |
 | --- | --- | --- |
@@ -165,17 +165,15 @@ The adapter ships two ready-made skip lists to pass as `skipList` to the core's 
 | `REACT_SKIP_LIST` | `@softarc/native-federation-esbuild/frameworks/react` | `ESBUILD_SKIP_LIST` plus React DOM's server, static, test and profiling entry points. See [React & CommonJS Interop](react-interop.md#skip-the-server-exports). |
 
 ```js
-import { withNativeFederation, shareAll } from '@softarc/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
 import { ESBUILD_SKIP_LIST } from '@softarc/native-federation-esbuild/config';
 
 export default withNativeFederation({
   name: 'mfe1',
   exposes: { './component': './src/component.ts' },
-  shared: shareAll(
-    { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    { skipList: [...ESBUILD_SKIP_LIST, /^@my-org\/internal/] }
-  ),
+  shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' })
+    .skip([...ESBUILD_SKIP_LIST, /^@my-org\/internal/]),
 });
 ```
 
-A `skipList` handed to `shareAll` or `share` replaces `DEFAULT_SKIP_LIST` rather than extending it, which is why both lists spread the core defaults in. `fromPackageJson(...).skip(...)` adds to the defaults instead, so either list works there too. See [core configuration → skip](../../core/configuration.md#skip) for how a skip list differs from the top-level `skip` option.
+`.skip(...)` adds to `DEFAULT_SKIP_LIST`. A `skipList` handed to `shareAll` or `share` replaces it instead, which is why both lists spread the core defaults in. See [core configuration → skip](../../core/configuration.md#skip) for how a skip list differs from the top-level `skip` option.
