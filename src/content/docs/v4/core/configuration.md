@@ -74,6 +74,8 @@ export default withNativeFederation({
 { "$version": "v4", "name": "mfe1", "version": "1.4.0", "exposes": [ ... ], "shared": [ ... ] }
 ```
 
+Orchestrator 4.12.0 and later keep it per remote, so a page can [show which versions it runs](../orchestrator/architecture.md#remote-information-cache).
+
 Leave it out and the field is omitted. With `'auto'` and no `version` in `package.json`, the build warns and omits the field. Don't confuse it with `$version`, which marks the format of `remoteEntry.json` itself.
 
 ## exposes

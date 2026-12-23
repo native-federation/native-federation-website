@@ -4,13 +4,14 @@
 
 The `@angular-architects/native-federation:build` target is a thin wrapper around `@angular/build:application`. It runs the Native Federation build (shared bundles, exposed modules, `remoteEntry.json`), then delegates to Angular's Application Builder for the host/remote app itself. The same builder is used for both `build` and `serve`; the difference is configured by options.
 
-> **Note:** On **Angular 22+** the adapter ships under the base package `@angular-architects/native-federation` (22.x) — the names on this page assume it. On **Angular 20/21** the identical builder is published as `@angular-architects/native-federation-v4:build`; substitute the `-v4` package name throughout. See [Getting Started](getting-started.md#1-install) for the version matrix.
+> **Note:** On **Angular 22+** the adapter ships under the base package `@angular-architects/native-federation` (22.x) — the names on this page assume it. On **Angular 20/21** the identical builder is published as `@angular-architects/native-federation-v4:build`; substitute the `-v4` package name throughout. The [`:remote` builder](#the-remote-builder) is only in the base package. See [Getting Started](getting-started.md#1-install) for the version matrix.
 
 **On this page**
 
 - [The angular.json layout](#the-angularjson-layout)
 - [What the builder does](#what-the-builder-does)
 - [Builder options](#builder-options)
+- [The remote builder](#the-remote-builder)
 - [tsConfig and module resolution](#tsconfig-and-module-resolution)
 - [Native import maps](#native-import-maps)
 - [Subresource Integrity](#subresource-integrity)
@@ -97,7 +98,7 @@ Every property below comes from `src/builders/build/schema.json`:
 | `target` | `string` | — | The Angular target this builder delegates to (e.g. `mfe1:esbuild:production`, or for serve `mfe1:serve-original:development`). Required when used as a `serve` builder; for `build` it's set per `configuration`. |
 | `projectName` | `string` | — | The Angular project name. Used for the federation cache key and for default output paths. |
 | `tsConfig` | `string` | underlying target's tsconfig | A specific tsconfig used _only_ for the federation build (exposed modules + shared mappings). The schematic creates `tsconfig.federation.json` for this purpose so the federation build doesn't pick up your test types or app-only paths. It also drives esbuild's module resolution, so it must declare or extend the workspace `baseUrl`/`paths` (see [below](#tsconfig-and-module-resolution)). |
-| `federationConfigPath` | `string` | `federation.config.mjs` | Path to the project's federation config file. Point it elsewhere if your config doesn't sit next to the project or isn't named `federation.config.mjs`. _Added in 22.0.1._ |
+| `federationConfigPath` | `string` | `federation.config.mjs` | Path to the project's federation config file, relative to the folder of `tsConfig`. If the file doesn't exist, `federation.config.js` in that folder is used. _Added in 22.0.1._ |
 | `entryPoints` | `string[]` | `[<tsConfig dir>/src/main.ts]` | Entry points used to detect which dependencies are actually used. Combined with `features.ignoreUnusedDeps` in `federation.config.mjs` this drives shaking of unused shared externals. Seeded by the `init` / `update-v4` schematics; defaults to `[<sourceRoot>/main.ts]`. |
 | `dev` | `boolean` | `false` | Enables development mode for the federation build: source maps, unminified output, watch-mode SSE notifications, and (for SSR) the dev host-instance bridge that registers the federation loader inside Vite's SSR graph. Set automatically by the `development` configuration. |
 | `watch` | `boolean` | `false` | Re-runs the federation build on file changes. Set automatically when serving; useful for `ng build --watch`. |
@@ -115,6 +116,51 @@ Every property below comes from `src/builders/build/schema.json`:
 | `esmsInitOptions` | `object` | `{ shimMode: true }` | Options injected into the `<script type="esms-options">` tag added to `index.html`. Forwarded to [es-module-shims](https://github.com/guybedford/es-module-shims). Set `{ shimMode: false }` to opt out of shim mode and use the browser's [native import maps](#native-import-maps) instead. |
 | `skipHtmlTransform` | `boolean` | `false` | Skip the `index.html` rewrite (script tags → `type="module-shim"` + `esms-options`). Useful if you template `index.html` yourself. |
 | `buildNotifications` | `object` | `{ enable: true, endpoint: '/@angular-architects/native-federation:build-notifications' }` | Server-Sent Events stream that notifies a host when a remote finishes (re)building. See [below](#dev-server--hot-reload). |
+
+> **Note:** _Fixed in 22.3.3:_ when the Angular target sets no `conditions`, packages resolve to their `production` / `development` exports again, in the app and in the federation bundles. Before, they fell back to their default export.
+
+## The Remote Builder
+
+> [!WARNING] **Experimental.** The `:remote` builder may change between releases. It isn't available in the `-v4` package for Angular 20/21.
+
+`@angular-architects/native-federation:remote` builds only what a host loads from a remote: the shared bundles, the exposed modules, `remoteEntry.json` and your assets. It runs no Angular application build and has no dev server, so the remote can't run standalone and you serve the output folder yourself. Use it for remotes that are only ever loaded by a host.
+
+```json
+"build-remote": {
+  "builder": "@angular-architects/native-federation:remote",
+  "options": {
+    "projectName": "mfe1",
+    "tsConfig": "projects/mfe1/tsconfig.federation.json",
+    "outputPath": "dist/mfe1-remote",
+    "assets": [{ "glob": "**/*", "input": "projects/mfe1/public" }]
+  },
+  "configurations": {
+    "development": { "dev": true, "watch": true, "optimization": false, "sourceMap": true }
+  }
+}
+```
+
+There is no Angular `target` to inherit from, so compile options such as `optimization` and `fileReplacements` go on this target directly.
+
+`projectName`, `dev`, `watch`, `watchLinkedDeps`, `rebuildDelay`, `cacheExternalArtifacts`, `cachePath` and `sharedPackagesSourceMap` work as in the [table above](#builder-options). These are specific to `:remote` or behave differently:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tsConfig` | `string` | — | **Required.** The tsconfig for the exposed modules and shared mappings. See [tsConfig and module resolution](#tsconfig-and-module-resolution). |
+| `federationConfigPath` | `string` | `federation.config.mjs` | Path to the federation config file, relative to the folder of `tsConfig`. If the file doesn't exist, `federation.config.js` in that folder is used. _Added in 22.3.3._ |
+| `entryPoints` | `string[]` | — | Fallback entry points, used only when the project has no exposes and no shared mappings. |
+| `outputPath` | `string \| { base, browser? }` | `dist/<project>` | A string writes to `<outputPath>/browser`; the object form writes to `<base>/<browser>`, and `browser: ""` writes directly into `base`. The folder is emptied when the builder starts. The default is also Angular's, so set another folder to keep the output of `build`. |
+| `assets` | `array` | — | Assets to copy, in the same shape as Angular's `assets`. |
+| `optimization` | `boolean \| object` | `true` | Same shape as Angular's `optimization`. _Changed in 22.3.3:_ keys you leave out of the object form get Angular's defaults, so `{ "styles": false }` still minifies scripts. |
+| `sourceMap` | `boolean \| object` | `false` | Same shape as Angular's `sourceMap`, including `sourcesContent`. _Changed in 22.3.3:_ keys you leave out of the object form get Angular's defaults, so `{ "hidden": true }` emits source maps. |
+| `define` | `Record<string, string>` | — | Global identifiers replaced at build time, in the exposed modules and shared externals. String values need their own quotes. _Added in 22.3.1._ |
+| `loader` | `Record<string, string>` | — | The esbuild loader per file extension, e.g. `{ ".svg": "text" }`: `text`, `binary`, `file`, `dataurl`, `base64` or `empty`. Applies to the exposed modules and shared externals. The URLs `file` emits are relative to the host page, so they don't load from a remote on another origin; use `dataurl` or `text` there. _Added in 22.3.3._ |
+| `conditions` | `string[]` | `module` plus `production` or `development` | Custom conditions for resolving imports inside the exposed modules and shared externals. They replace the defaults; an empty list keeps them. They don't change which entry point of a shared package is published. The default follows `optimization`, not `dev`. _Added in 22.3.3._ |
+| `polyfills` | `string[]` | `[]` | The polyfills of the host that loads this remote. They aren't bundled: listing `zone.js` makes the remote downlevel `async`/`await` for Zone.js. Leave it empty when the host is zoneless. |
+
+`stylePreprocessorOptions`, `inlineStyleLanguage`, `fileReplacements`, `preserveSymlinks` and `verbose` are accepted too, as on Angular's application builder.
+
+_Since 22.3.3_ `--watch` also removes deleted and renamed assets from the output, and ignores changes in the output and cache folders, so a rebuild no longer triggers the next one.
 
 ## tsConfig and Module Resolution
 

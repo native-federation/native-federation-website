@@ -115,12 +115,13 @@ After fetching metadata, the orchestrator keeps four caches in memory (and optio
 
 ### Remote information cache
 
-A plain map of remote name → scope URL + exposed modules (each with the `initial` chunk files it preloads, when the build published any):
+A plain map of remote name → scope URL, the remote's own version (when its `remoteEntry.json` has one) and exposed modules (each with the `initial` chunk files it preloads, when the build published any):
 
 ```json
 {
   "shopping-cart": {
     "scopeUrl": "https://ecommerce-team.com/",
+    "version": "1.4.0",
     "exposes": [
       { "moduleName": "./CartButton", "file": "cart-button.js" },
       { "moduleName": "./CartSummary", "file": "cart-summary.js" }
@@ -130,6 +131,17 @@ A plain map of remote name → scope URL + exposed modules (each with the `initi
 ```
 
 This is what `loadRemoteModule('shopping-cart', './CartButton')` reads to compute the final URL.
+
+_Since 4.12.0_ the cache keeps `version`, for the host's own entry too (stored under `__NF-HOST__` unless `hostRemoteEntry.name` is set). The build writes it when the federation config sets [`version`](../core/configuration.md#version). Use it to show which build of each remote a page is running:
+
+```js
+const { storage } = globalThis.__NF_ORCHESTRATOR__;
+const remotes = storage.__NATIVE_FEDERATION__.get("remotes");
+
+for (const [name, { version }] of Object.entries(remotes)) {
+  console.log(name, version ?? "unknown");
+}
+```
 
 ### Shared externals cache
 

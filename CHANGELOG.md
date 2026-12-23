@@ -22,6 +22,7 @@ Repo: https://github.com/native-federation/orchestrator
 
 | Date       | Version | Commit    |
 | ---------- | ------- | --------- |
+| 2026-12-23 | `4.12.0` | `ff2f90f` |
 | 2026-12-19 | `4.11.0` | `09ce159` |
 | 2026-11-11 | `4.10.0` | `42907fb` |
 | 2026-10-18 | `4.8.0` | `37806bd` |
@@ -72,6 +73,7 @@ Repo: https://github.com/native-federation/angular-adapter
 
 | Date       | Version  | Package | Commit    |
 | ---------- | -------- | ------- | --------- |
+| 2026-12-23 | `22.3.3` | base    | `db086df` |
 | 2026-12-19 | `22.3.2` | base    | `65e2e99` |
 | 2026-12-09 | `22.3.1` | base    | `c7c2019` |
 | 2026-11-28 | `22.3.0` | base    | `c455887` |
