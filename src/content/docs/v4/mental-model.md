@@ -24,8 +24,8 @@ If the host needs Angular 20.1.4 and a remote says it wants Angular 20.1.2, some
 
 - **`version`** — The exact version that the remote shares.
 - **`requiredVersion`** — Define the semver range that satisfies the remote. Good enough for most libraries.
-- **`strictVersion`** — fail fast if no compatible version exists, instead of silently running against something slightly incompatible.
-- **`singleton`** — guarantee exactly one instance loads (for all compatible remotes). Could come in handy for libraries with internal state (Angular, `zone.js`, state stores).
+- **`strictVersion`** — load an own copy when the shared version is outside the range, instead of running against it anyway.
+- **`singleton`** — share one copy between all compatible remotes. Could come in handy for libraries with internal state (Angular, `zone.js`, state stores).
 
 Version negotiation is the part most people discover the hard way, so it's worth internalizing up front: "shared" doesn't mean "the same version everywhere." It means "the federation runtime picks one copy that everyone agrees to use."
 
