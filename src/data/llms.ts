@@ -27,11 +27,11 @@ The v4 **Orchestrator** (\`@softarc/native-federation-orchestrator\`) reads the 
 const READING_PATHS: Partial<Record<Version, string>> = {
 	v4: `## Where to start
 
-Read only what your task needs. The other pages are reference.
+Read only what your task needs. For any other task, choose a page by its description below.
 
-- **First app with Angular:** [Getting Started]({angular-adapter/getting-started}), then [Runtime]({angular-adapter/runtime}) to load remotes from the host.
-- **First app with React or another framework, using esbuild:** [Getting Started]({adapters/esbuild/getting-started}) for the remote, then [Orchestrator]({orchestrator/getting-started}) for the host.
-- **Remotes that deploy separately:** "Releasing a remote" in [Orchestrator]({orchestrator/getting-started}), "Per-Package Options" in [Sharing Dependencies]({core/sharing}) for version ranges, and "\`strictVersion\` in detail" in [Version Resolver]({orchestrator/version-resolver}) for what happens on a conflict. Read [Dependency Pooling]({orchestrator/pooling}) only if packages that must have matching versions, such as \`@angular/*\`, can end up mixed.
+- **First app with Angular:** [Getting Started]({angular-adapter/getting-started}), then [Runtime]({angular-adapter/runtime}) to load remotes from the host. To change what is shared, read [Angular Config]({angular-adapter/configuration}): import the config helpers from the adapter, not from the core as the Core pages show.
+- **First app with React or another framework, using esbuild:** [Getting Started]({adapters/esbuild/getting-started}) for a remote and a plain HTML host. If the host is itself a framework app, read "Host with its own shared packages" in [Orchestrator]({orchestrator/getting-started}). For a framework that needs an esbuild plugin, such as Vue, read [Adapter Configuration]({adapters/esbuild/configuration}).
+- **Remotes that deploy separately:** "Releasing a remote" in [Orchestrator]({orchestrator/getting-started}), "Per-Package Options" in [Sharing Dependencies]({core/sharing}) for version ranges, and "Priority rules" in [Version Resolver]({orchestrator/version-resolver}) for which version wins. Remotes on another origin must send CORS headers. If the host sets \`storage\`, also read "Remote cache override behavior" in Version Resolver. If the remotes share packages that must match, such as \`@angular/*\` or \`react\` and \`react-dom\`, read "Do you need it?" in [Dependency Pooling]({orchestrator/pooling}).
 - **Monorepo with shared libraries:** "sharedMappings" in [federation.config.mjs]({core/configuration}). If its apps deploy separately, also read "Shared mappings" in [Sharing Dependencies]({core/sharing}).
 - **Something fails:** look up the error text or symptom in [Troubleshooting]({faq}).`,
 };
@@ -142,6 +142,8 @@ const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 		'core/configuration': 'every option on `withNativeFederation`, including `sharedMappings` for monorepo libraries',
 		'core/sharing': 'share npm packages with `fromPackageJson`: `singleton`, `strictVersion`, version ranges, secondary entry points',
 		'adapters/esbuild/getting-started': 'build a React remote and load it in a plain HTML page',
+		'angular-adapter/configuration':
+			'what to import in an Angular `federation.config.mjs`, the Angular skip list, and the generated config',
 		'angular-adapter/runtime': '`initFederation`, `loadRemoteModule`, the manifest, and dynamic remotes',
 		'core/getting-started': 'call the core builder from your own build script, without an adapter\'s builder',
 	},
@@ -168,7 +170,6 @@ const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 		'runtime/import-map': 'root imports, per-remote scopes, the externals registry',
 		'runtime/api-reference': 'every export and the global registry',
 		orchestrator: 'the v4 runtime as an opt-in on v3 — what it adds and what v3 builds cannot use',
-		'core/configuration': 'every option on `withNativeFederation`',
 		'core/build-adapters': 'the `BuildAdapter` contract',
 		'core/build-process': 'what `buildForFederation` does, rebuilds, and the bundle cache',
 	},
