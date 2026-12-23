@@ -34,7 +34,7 @@ There are two roles:
    bus.emit('ui:toast', { text: 'Added to cart' }, { retain: false });
    ```
 
-A remote never installs a bus. If the host hasn't installed one, `bus` drops every call and logs a [warning](api.md#without-an-installed-bus).
+A remote loaded by a host never installs a bus. A remote that also runs on its own installs one in its standalone entry. If the host hasn't installed one, `bus` drops every call and logs a [warning](api.md#without-an-installed-bus).
 
 > [!TIP] **Keep communication rare.** Navigation state belongs in the URL, data from a parent to a child component in attributes. Reach for the bus when two micro frontends that don't know each other must share a value.
 

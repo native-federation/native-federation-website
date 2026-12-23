@@ -6,7 +6,7 @@ v4 of the Angular adapter is a packaging and runtime upgrade — full ESM, the [
 
 The `ng update` migration does the work for you, but the steps below are useful when migrating by hand or auditing the diff.
 
-> **Note:** The fastest path is `ng update @angular-architects/native-federation` — it pulls the Angular 22 release and runs the bundled **`update22`** migration, which rewrites your project to the v22 ESM standard automatically. Coming straight from v3, you can run this in one step. See [Schematics → update22](schematics.md#update22-angular-22).
+> **Note:** The fastest path is `ng update @angular-architects/native-federation` — it pulls the Angular 22 release and runs the bundled **`update22`** migration, which rewrites your project to the v22 ESM standard automatically. Coming from v3, update Angular to 22 first and commit, then run it; in one step, `ng update` aborts on a TypeScript version conflict. See [Schematics → update22](schematics.md#update22-angular-22).
 
 ## Files Touched
 
@@ -79,27 +79,15 @@ module.exports = withNativeFederation({
 ```ts
 import {
   withNativeFederation,
-  shareAll,
+  fromPackageJson,
 } from "@angular-architects/native-federation/config";
 
 export default withNativeFederation({
   name: "mfe1",
   exposes: { "./Component": "./projects/mfe1/src/bootstrap.ts" },
-  shared: {
-    ...shareAll(
-      { singleton: true, strictVersion: true, requiredVersion: "auto" },
-      {
-        overrides: {
-          "@angular/core": {
-            singleton: true,
-            strictVersion: true,
-            requiredVersion: "auto",
-            includeSecondaries: { keepAll: true },
-          },
-        },
-      },
-    ),
-  },
+  shared: fromPackageJson().patch(["@angular/*"], {
+    includeSecondaries: { keepAll: true },
+  }),
   skip: ["rxjs/ajax", "rxjs/fetch", "rxjs/testing", "rxjs/webSocket"],
   features: {
     // ignoreUnusedDeps is enabled by default in v4
@@ -109,7 +97,7 @@ export default withNativeFederation({
 });
 ```
 
-The `shareAll` call now accepts a second argument with `overrides` — handy for keeping `@angular/core`'s secondary entry points together (see [Angular Config → keepAll](configuration.md#why-keepall-for-angularcore)).
+`fromPackageJson` replaces the deprecated `shareAll`. The `patch` keeps the secondary entry points of the Angular packages together (see [Angular Config → keepAll](configuration.md#why-keepall-for-angularcore)).
 
 Code-splitting (`chunks`) and dense chunking (`denseChunking`) are configured here in `federation.config.mjs`, not in the builder options anymore.
 
@@ -237,7 +225,7 @@ Wherever the steps above reference `@angular-architects/native-federation`, subs
 
 | Step                           | Angular 22                                      | Angular 20/21                                      |
 | ------------------------------ | ----------------------------------------------- | -------------------------------------------------- |
-| `package.json`                 | `@angular-architects/native-federation` `~22.x` | `@angular-architects/native-federation-v4` `~22.x` |
+| `package.json`                 | `@angular-architects/native-federation` `~22.x` | `@angular-architects/native-federation-v4` `~20.x` or `~21.x`, matching your Angular version |
 | `federation.config.mjs` import | `@angular-architects/native-federation/config`  | `@angular-architects/native-federation-v4/config`  |
 | `angular.json` builder         | `@angular-architects/native-federation:build`   | `@angular-architects/native-federation-v4:build`   |
 | `main.ts` import               | `@angular-architects/native-federation`         | `@angular-architects/native-federation-v4`         |

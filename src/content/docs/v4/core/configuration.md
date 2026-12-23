@@ -440,7 +440,7 @@ The feature is on by default because most builds benefit from it: unused seconda
 
 The bundler keeps every subpath of an external as a bare import, but the import map only has the exact keys `remoteEntry.json` declares. A secondary entry point of a shared package that `ignoreUnusedDeps` pruned, or that is in `skip`, therefore stays an import nothing resolves, and the page fails at runtime.
 
-After writing `remoteEntry.json`, the build reads every script it wrote (shared externals, mappings, exposed modules and all chunks, including the ones `remoteEntry.json` doesn't name) and reports each bare specifier that is neither declared in `remoteEntry.json`, a published chunk, nor listed in [`externals`](#top-level-options). It warns by default; turn on `strictImports` to fail the build instead:
+After writing `remoteEntry.json`, the build reads every script it wrote (shared externals, mappings, exposed modules and all chunks, including the ones `remoteEntry.json` doesn't name) — not your app's own bundle — and reports each bare specifier that is neither declared in `remoteEntry.json`, a published chunk, nor listed in [`externals`](#top-level-options). It warns by default; turn on `strictImports` to fail the build instead:
 
 ```js
 features: { strictImports: true },

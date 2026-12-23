@@ -78,7 +78,7 @@ Everything else is handed straight to the orchestrator and overrides the adapter
 ```ts
 initFederation("federation.manifest.json", {
   sse: true,
-  logLevel: "info",
+  logLevel: "warn",
   cacheTag: BUILD_HASH,
 });
 ```

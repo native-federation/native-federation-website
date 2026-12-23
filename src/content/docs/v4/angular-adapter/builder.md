@@ -87,7 +87,7 @@ For every `ng build` or `ng serve` the federation builder runs roughly the follo
 7. Hand off to `buildApplication` (build) or `serveWithVite` (serve), passing the computed externals through to esbuild and registering federation middleware on the dev server.
 8. In watch / dev mode: re-run steps 5–6 on every Angular rebuild, debounced by `rebuildDelay`.
 
-The build is rejected entirely (no federation artifacts written) when the underlying Angular build fails. Federation rebuilds in dev mode are cancellable: a new file change aborts an in-flight federation rebuild via an `AbortSignal` instead of stacking up.
+The build exits with an error when the underlying Angular build fails. Do not deploy the output folder then: it can still contain a `remoteEntry.json`. Federation rebuilds in dev mode are cancellable: a new file change aborts an in-flight federation rebuild via an `AbortSignal` instead of stacking up.
 
 ## Builder Options
 
@@ -99,7 +99,7 @@ Every property below comes from `src/builders/build/schema.json`:
 | `projectName` | `string` | — | The Angular project name. Used for the federation cache key and for default output paths. |
 | `tsConfig` | `string` | underlying target's tsconfig | A specific tsconfig used _only_ for the federation build (exposed modules + shared mappings). The schematic creates `tsconfig.federation.json` for this purpose so the federation build doesn't pick up your test types or app-only paths. It also drives esbuild's module resolution, so it must declare or extend the workspace `baseUrl`/`paths` (see [below](#tsconfig-and-module-resolution)). |
 | `federationConfigPath` | `string` | `federation.config.mjs` | Path to the project's federation config file, relative to the folder of `tsConfig`. If the file doesn't exist, `federation.config.js` in that folder is used. |
-| `entryPoints` | `string[]` | `[<tsConfig dir>/src/main.ts]` | Entry points used to detect which dependencies are actually used. Combined with `features.ignoreUnusedDeps` in `federation.config.mjs` this drives shaking of unused shared externals. Seeded by the `init` / `update-v4` schematics; defaults to `[<sourceRoot>/main.ts]`. |
+| `entryPoints` | `string[]` | `[<tsConfig dir>/src/main.ts]` | Fallback for finding used dependencies. Ignored when the project has `exposes`. Combined with `features.ignoreUnusedDeps` in `federation.config.mjs` this drives shaking of unused shared externals. Seeded by the `init` / `update-v4` schematics; defaults to `[<sourceRoot>/main.ts]`. |
 | `dev` | `boolean` | `false` | Enables development mode for the federation build: source maps, unminified output, watch-mode SSE notifications, and (for SSR) the dev host-instance bridge that registers the federation loader inside Vite's SSR graph. Set automatically by the `development` configuration. |
 | `watch` | `boolean` | `false` | Re-runs the federation build on file changes. Set automatically when serving; useful for `ng build --watch`. |
 | `watchLinkedDeps` | `boolean` | `false` | Watch npm-linked shared libraries so rebuilding one reloads this app. Off by default because it polls the linked checkout for as long as the dev server runs. See [Developing npm-linked shared libraries](#developing-npm-linked-shared-libraries). |

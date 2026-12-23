@@ -386,7 +386,7 @@ Core picks the file for each shared entry point the way Node and your bundler re
 
 - An exact `exports` key beats a pattern. Among patterns, the longest text before the `*` wins, and a pattern may have text after it (`"./*.js"`).
 - An `exports` that is a string, an array or a conditions object without `.` keys is the package root's entry.
-- Inside the matched target an ESM condition (`import`, `module`, …) wins, then `default`. A browser entry never takes the `node` condition, and a `platform: 'node'` entry never takes `browser`.
+- Inside the matched target an ESM condition (`import`, `module`, …) wins, then `default`. A browser entry never takes the `node` condition, and a `platform: 'node'` entry never takes `browser`. A browser entry does not use the `browser` condition either when the package also has `default`; if that bundles the wrong file, the esbuild adapter can swap it with [`fileReplacements`](../adapters/esbuild/configuration.md).
 - An entry point the package maps to `null` isn't shared. The build warns that the package's `exports` blocks it; remove it from `shared` or [skip](#skipping-dependencies) it.
 
 Without a matching `exports` key, core falls back to `module`, then `main` and the usual `index` files.

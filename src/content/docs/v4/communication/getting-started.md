@@ -30,7 +30,7 @@ import '@softarc/native-federation-communication/install';
 import { bus } from '@softarc/native-federation-communication';
 ```
 
-A remote doesn't import `/install`. It can bundle its own copy of the package or get the host's through native federation: every copy reads the bus from `globalThis.__NF_BUS__`, so all of them use the one bus the host installed (see [Multiple Copies](multiple-copies.md)). A second `/install` import, from any copy, keeps the bus that is already there. The one exception is a remote that also runs as a standalone app: there it is its own host, so its standalone entry imports `/install`.
+A remote doesn't import `/install`. It can bundle its own copy of the package or get the host's through native federation: every copy reads the bus from `globalThis.__NF_BUS__`, so all of them use the one bus the host installed (see [Multiple Copies](multiple-copies.md)). A second `/install` import, from any copy, keeps the bus that is already there. The one exception is a remote that also runs as a standalone app: there it is its own host, so its standalone entry imports `/install`. Set `includeSecondaries: { keepAll: true }` on `@softarc/native-federation-communication` in that remote's config. Without it the build succeeds, but the standalone page stays blank.
 
 ### With a script tag
 

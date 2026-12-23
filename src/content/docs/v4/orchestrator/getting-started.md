@@ -53,7 +53,7 @@ The simplest integration uses the pre-built `quickstart.mjs` runtime and a decla
 
 ### Three pieces, three responsibilities
 
-**The manifest** (`<script type="application/json" id="mfe-manifest">`) tells the orchestrator where every remote lives. The `id="mfe-manifest"` is required — `quickstart.mjs` specifically looks up that element. Each key must equal the `name` in that remote's `federation.config`; otherwise the remote is registered under its own name. Each value is the URL of a `remoteEntry.json`.
+**The manifest** (`<script type="application/json" id="mfe-manifest">`) tells the orchestrator where every remote lives. The `id="mfe-manifest"` is required — `quickstart.mjs` specifically looks up that element. Each key must equal the `name` in that remote's `federation.config`; otherwise the remote is registered under its own name. Each value is the URL of a `remoteEntry.json`. A remote on another origin must send CORS headers, otherwise the browser blocks it.
 
 > **Note:** In production, you'll often fetch the manifest from a discovery service (feature-flag backend, micro-frontend registry, tenant-aware feed) rather than hard-coding it. For that, use the [custom implementation](#custom-implementation) below and pass `initFederation` a URL instead of an object.
 
