@@ -52,16 +52,7 @@ A remote module without a build step can still `import { bus } from '@softarc/na
 
 ### Without an installed bus
 
-If nothing has installed a bus, `bus` is **inert**: it drops every call and logs one warning per copy of the package, naming the first dropped call (the text is in the [API](api.md#without-an-installed-bus)). Once the host installs a bus, the next call goes to it, but what was dropped stays lost:
-
-```js
-// a remote that runs before the host has installed a bus
-bus.emit('cart:changed', { count: 3 }); // dropped, and logs the warning
-bus.on('cart:changed', render); // dropped: render never runs, not even after the install
-
-// later, after the host's /install import has run
-bus.peek('cart:changed'); // undefined: the emit above went nowhere
-```
+If nothing has installed a bus, `bus` is **inert**: it drops every call and logs one warning per copy of the package, naming the first dropped call (the text is in the [API](api.md#without-an-installed-bus)). Once the host installs a bus, the next call goes to it, but what was dropped stays lost: an earlier `emit` went nowhere, and a listener added earlier never runs, not even after the install.
 
 The fix is always the same: install the bus in the host, before any remote code runs.
 
