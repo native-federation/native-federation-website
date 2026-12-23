@@ -75,7 +75,7 @@ initFederation('federation.manifest.json', {
   .catch(err => console.error(err));
 ```
 
-The adapter's `initFederation` is a wrapper that hands the orchestrator its defaults — shim import map, console logger, and this project's own `remoteEntry.json` as `hostRemoteEntry`. To thread the resolved loader through Angular's DI instead of the deprecated top-level import, see [Runtime → Wiring the result into Angular](runtime.md#wiring-the-result-into-angular).
+The adapter's `initFederation` is a wrapper that hands the orchestrator its defaults — shim import map, console logger, and this project's own `remoteEntry.json` as `hostRemoteEntry`.
 
 With that generated bootstrap, routes use the `loadRemoteModule` re-exported from the adapter package:
 
@@ -93,7 +93,7 @@ export const routes: Routes = [
 ];
 ```
 
-> **Note:** That top-level `loadRemoteModule` is convenient but deprecated. For the recommended pattern — taking `loadRemoteModule` off the resolved `initFederation` promise and threading it through Angular's DI — see [Runtime](runtime.md).
+> **Note:** That top-level `loadRemoteModule` is convenient but deprecated. For the recommended pattern — taking `loadRemoteModule` off the resolved `initFederation` promise and threading it through Angular's DI — see [Runtime → Wiring the result into Angular](runtime.md#wiring-the-result-into-angular).
 
 ## 5. Run It
 

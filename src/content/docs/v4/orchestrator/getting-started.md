@@ -53,23 +53,9 @@ The simplest integration uses the pre-built `quickstart.mjs` runtime and a decla
 
 ### Three pieces, three responsibilities
 
-**The manifest** (`<script type="application/json" id="mfe-manifest">`) tells the orchestrator where every remote lives. The `id="mfe-manifest"` is required — `quickstart.mjs` specifically looks up that element. Each key must equal the `name` in that remote's `federation.config`; otherwise the remote is registered under its own name. Each value is the URL of a `remoteEntry.json`. A remote on another origin must send CORS headers, otherwise the browser blocks it.
+**The manifest** (`<script type="application/json" id="mfe-manifest">`) tells the orchestrator where every remote lives. The `id="mfe-manifest"` is required — `quickstart.mjs` specifically looks up that element. Each key must equal the `name` in that remote's `federation.config`; otherwise the remote is registered under its own name. Each value is the URL of a `remoteEntry.json`, or an object that also [pins it to an SRI hash](configuration.md#manifest). A remote on another origin must send CORS headers, otherwise the browser blocks it.
 
-> **Note:** In production, you'll often fetch the manifest from a discovery service (feature-flag backend, micro-frontend registry, tenant-aware feed) rather than hard-coding it. For that, use the [custom implementation](#custom-implementation) below and pass `initFederation` a URL instead of an object.
-
-Manifest entries can also be supplied as objects to pin a `remoteEntry.json` against an SRI hash — the orchestrator hashes the response bytes and skips the remote on a mismatch. Both forms can coexist:
-
-```json
-{
-  "team/mfe1": "http://localhost:3000/remoteEntry.json",
-  "team/mfe2": {
-    "url": "http://localhost:4000/remoteEntry.json",
-    "integrity": "sha384-…"
-  }
-}
-```
-
-> See [Security — Subresource Integrity](security.md#subresource-integrity) for the full picture, including pinning the manifest URL itself and propagating module hashes into the import map.
+> **Note:** In production, you'll often fetch the manifest from a discovery service (feature-flag backend, micro-frontend registry, tenant-aware feed) rather than hard-coding it. The quickstart can fetch it too: `<meta name="mfe-feed" content="URL">` wins over the `mfe-manifest` element. For more control, use the [custom implementation](#custom-implementation) below and pass `initFederation` a URL instead of an object.
 
 **The event handler** listens for `mfe-loader-available`. Initialization is asynchronous — the orchestrator fetches every `remoteEntry.json`, resolves shared versions, writes the import map, and only then fires the event with `{ loadRemoteModule }` attached to `event.detail`. The `{ once: true }` flag avoids double-wiring.
 
@@ -78,8 +64,6 @@ Manifest entries can also be supplied as objects to pin a `remoteEntry.json` aga
 ### Rendering the components
 
 Remotes typically register [custom elements](https://developer.mozilla.org/en-US/docs/Web/API/Web_components) when their module executes. The elements in your HTML stay empty until the corresponding module loads — which happens inside `loadRemoteModule`.
-
-<a id="race-conditions"></a>
 
 ## 2. Avoiding race conditions — the event registry
 
@@ -256,11 +240,9 @@ const loadButton: LoadRemoteModuleOf<ButtonModule> = loadRemoteModule;
 const btn2 = await loadButton('team/button', './Button'); // typed as ButtonModule
 ```
 
-The two forms compile to the same runtime function; pick whichever reads better at the call site.
-
 `config` is the `ConfigContract` — the merged result of your options and the library defaults. It exposes the active logger, storage handle and import-map functions, so you can reach the orchestrator's internals from anywhere without re-creating them.
 
-`adapters` is the `DrivingContract` — a hexagonal-architecture concept (see [Hexagonal Architecture: there are always two sides to every story](https://medium.com/ssense-tech/hexagonal-architecture-there-are-always-two-sides-to-every-story-bc0780ed7d9c)) giving direct handles to `remoteInfoRepo`, `sharedExternalsRepo`, `scopedExternalsRepo`, `sharedChunksRepo`, the manifest and remote-entry providers, and the browser/SSE adapters. Use it to introspect the caches described in [Architecture — caches](architecture.md#caches).
+`adapters` is the `DrivingContract`: direct handles to `remoteInfoRepo`, `sharedExternalsRepo`, `scopedExternalsRepo`, `sharedChunksRepo`, the manifest and remote-entry providers, and the browser/SSE adapters. Use it to introspect the caches described in [Architecture — caches](architecture.md#caches).
 
 `preloadRemoteModule(remoteName, exposedModule)` fetches an exposed module and its static chunks ahead of its load, for example on hover or when a route is about to open. It never throws. See [Configuration — Preloading](configuration.md#preloading).
 
@@ -281,81 +263,43 @@ See [Dynamic init](version-resolver.md#dynamic-init) for the rules and constrain
 
 ## Configuration at a glance
 
-Everything below has its own page — this section is a tour. Full reference: [Configuration](configuration.md).
+[Configuration](configuration.md) documents every option, with defaults. The ones most hosts look at first:
 
-### Storage
+| Option | Default | What to know |
+| --- | --- | --- |
+| [`storage`](configuration.md#storage) | In memory | Lost on reload. A multi-page, server-rendered host wants `sessionStorageEntry`, so the resolved versions survive navigation. |
+| [`...useShimImportMap({ shimMode: true })`](configuration.md#import-map) | Native import maps | Supports older browsers, and [dynamic init](version-resolver.md#dynamic-init) on them. |
+| [`logger`, `logLevel`](configuration.md#logging) | Nothing is logged | `consoleLogger` with `'warn'` shows what was skipped. A custom logger connects the orchestrator to Sentry, Bugsnag or your own telemetry. |
+| [`hostRemoteEntry`](configuration.md#host) | Off | Makes the host's own shared versions win over every remote's: use it to lock Angular, React or a design system across the page. |
 
-The orchestrator caches processed `remoteEntry.json` data and resolved shared externals between page loads. That's the real win for server-rendered hosts.
+All four together, for a host whose pages reload on navigation:
 
 ```ts
+import 'es-module-shims';
+import { initFederation } from '@softarc/native-federation-orchestrator';
 import {
-  globalThisStorageEntry,   // in-memory, default — fastest, lost on reload
-  sessionStorageEntry,      // persists within the browser session
-  localStorageEntry,        // persists across browser restarts
+  consoleLogger,
+  sessionStorageEntry,
+  useShimImportMap,
 } from '@softarc/native-federation-orchestrator/options';
 
-await initFederation(manifest, {
+const { loadRemoteModule } = await initFederation('/federation.manifest.json', {
+  // The host's own shared packages win over those of the remotes.
+  hostRemoteEntry: { url: './remoteEntry.json' },
+
+  // Keep the resolved versions while the user moves between pages.
   storage: sessionStorageEntry,
-  storageNamespace: '__NATIVE_FEDERATION__',
-  clearStorage: false,
-});
-```
+  // Fetch every remoteEntry.json again on a page load, so a remote redeployed at the same URL is picked up.
+  profile: { overrideCachedRemotesIfURLMatches: true },
 
-In memory (`globalThisStorageEntry`) is the default — fastest, but wiped on every reload, so it only helps SPAs that never refresh the page. Session storage is the sweet spot for multi-page SSR hosts: caching survives navigation but dies with the tab. Local storage persists across browser restarts, which maximizes cache hits for returning visitors, but is generally discouraged because stale entries can outlive a remote deploy.
-
-### Import map implementation
-
-```ts
-// Native import maps (default)
-await initFederation(manifest, {
-  loadModuleFn: url => import(url),
-});
-
-// es-module-shims (broader browser support, enables dynamic init)
-await initFederation(manifest, {
   ...useShimImportMap({ shimMode: true }),
+
+  logger: consoleLogger,
+  logLevel: 'warn',
 });
 ```
 
-### Logging
-
-```ts
-import { consoleLogger, noopLogger } from '@softarc/native-federation-orchestrator/options';
-
-await initFederation(manifest, {
-  logLevel: 'debug',          // 'debug' | 'warn' | 'error'
-  logger: consoleLogger,      // or noopLogger, or a custom implementation
-});
-```
-
-Custom loggers implement `{ debug, warn, error }` with a `(step: number, msg: string, details?: unknown)` signature, which is how you wire the orchestrator into Sentry, Bugsnag or your own telemetry.
-
-### Host remote entry
-
-```ts
-await initFederation(manifest, {
-  hostRemoteEntry: {
-    url: './host-remoteEntry.json',
-    cacheTag: 'v1.2.3',       // optional cache-buster
-  },
-});
-```
-
-The `hostRemoteEntry` is the host's own `remoteEntry.json` — the _host_ participating in federation as a first-class peer. By design, it has **precedence over every other remote entry**: for any shared dependency the host declares, the host's version is the one committed to the import map for that scope. A strict remote whose range rejects the host's version still loads its own copy.
-
-Use it to **force or lock a specific version** of a dependency across the whole application — Angular, React, a design system, a shared SDK — without relying on whatever the resolver would otherwise pick from the remotes. Anything the host does _not_ declare keeps going through normal resolution. The optional `cacheTag` busts HTTP caches; it does not refresh an entry kept in persisted storage. It applies to the host entry only; to tag every remote, set [`profile.cacheTag`](configuration.md#profile).
-
-If you _don't_ want the host's versions to take precedence, just drop the `hostRemoteEntry` option and add the same `remoteEntry.json` to the manifest as a regular remote instead:
-
-```ts
-await initFederation({
-  'shell':      './host-remoteEntry.json',  // treated like any other remote
-  'team/mfe1':  'http://localhost:3000/remoteEntry.json',
-  'team/mfe2':  'http://localhost:4000/remoteEntry.json',
-});
-```
-
-In this form the host participates in federation but doesn't win version fights — its shared dependencies go through the same resolver as every other remote, which is useful when the host is just another peer rather than the authority.
+Leave out `hostRemoteEntry` if the host has no federation build of its own. Leave out `profile` if every deploy of a remote gets its own URL: then the stored entries save a request per remote. See [Remote cache override behavior](version-resolver.md#remote-cache-override-behavior).
 
 ## Releasing a remote
 

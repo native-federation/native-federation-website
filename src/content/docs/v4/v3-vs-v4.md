@@ -27,24 +27,13 @@ v4 moves to a new GitHub organisation. The v3 source stays in the original Angul
 
 | Topic                   | v3                                            | v4                                                                                                                             |
 | ----------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Angular adapter package | `@angular-architects/native-federation`       | `@angular-architects/native-federation` on Angular 22+, `@angular-architects/native-federation-v4` on Angular 20/21            |
+| Angular adapter package | `@angular-architects/native-federation`       | `@angular-architects/native-federation` (22.x) on Angular 22+, `@angular-architects/native-federation-v4` on Angular 20/21     |
 | Core package            | `@softarc/native-federation` (v3.x)           | `@softarc/native-federation` (v4.x)                                                                                            |
-| Runtime package         | `@softarc/native-federation-runtime`          | `@softarc/native-federation-orchestrator` (`@softarc/native-federation-runtime` is deprecated)                                 |
+| Runtime package         | `@softarc/native-federation-runtime` (v3.x)   | `@softarc/native-federation-orchestrator` (v4.x). `@softarc/native-federation-runtime` is deprecated, end-of-life at `4.1.2`   |
 | Module format           | CommonJS (`require`)                          | ESM (`import` / `export default`)                                                                                              |
 | Angular version         | Angular 14-21                                 | Angular 20+ (one backwards-compatible major)                                                                                   |
 | Default browser runtime | Classic Runtime                               | Orchestrator (Classic Runtime deprecated)                                                                                      |
 | Builder name (Angular)  | `@angular-architects/native-federation:build` | `@angular-architects/native-federation:build` (Angular 22+) / `@angular-architects/native-federation-v4:build` (Angular 20/21) |
-
-## Package Names
-
-The core packages keep the same name but bump their major version. The Angular adapter's package name depends on your Angular version — it was published under a `-v4` name during the Angular 20/21 cycle and reverts to its original name on Angular 22:
-
-| Package         | v3                                       | v4                                                                                                                       |
-| --------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Core builder    | `@softarc/native-federation@3.x`         | `@softarc/native-federation@4.x`                                                                                         |
-| Classic Runtime | `@softarc/native-federation-runtime@3.x` | `@softarc/native-federation-runtime@4.x` — deprecated, end-of-life at `4.1.2`; use the Orchestrator                      |
-| Orchestrator    | —                                        | `@softarc/native-federation-orchestrator@4.x`                                                                            |
-| Angular adapter | `@angular-architects/native-federation`  | `@angular-architects/native-federation@22.x` on Angular 22+; `@angular-architects/native-federation-v4` on Angular 20/21 |
 
 ## Angular Version
 
@@ -70,7 +59,7 @@ v3 shipped one browser runtime: the **Classic Runtime** (`@softarc/native-federa
 v4 introduces the **Orchestrator** (`@softarc/native-federation-orchestrator`) as the recommended replacement. It keeps the same `remoteEntry.json` contract but adds:
 
 - **Semver-range resolution** — remotes that declare different version ranges of the same package are reconciled automatically, rather than requiring byte-identical version strings.
-- **Persistent caching** — `remoteEntry.json` files are cached in `localStorage` or `sessionStorage`, so the manifest fetch is skipped on repeat visits.
+- **Persistent caching** — `remoteEntry.json` files can be cached in `localStorage` or `sessionStorage`, so they aren't fetched again on repeat visits. By default the cache is in memory and ends with the page.
 - **Share scopes** — fine-grained sharing boundaries for complex multi-team setups.
 
 The Classic Runtime is **deprecated and end-of-life**. A v4 line was published up to `4.1.2`, but the npm package now carries a deprecation notice pointing at `@softarc/native-federation-orchestrator`. Existing hosts keep working — it speaks the same `remoteEntry.json` contract, so v4-built remotes still load — but there are no further fixes or features, and v4's own tooling (the Angular adapter included) targets the Orchestrator. Use the Orchestrator for new projects, and plan to move existing hosts across.

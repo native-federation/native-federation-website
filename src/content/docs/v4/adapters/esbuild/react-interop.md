@@ -56,42 +56,9 @@ Pass it to `fromPackageJson(...).skip(...)` (as above), or as `skipList` to the 
 
 ## Custom Element + Shadow DOM
 
-Remotes are consumed by the host through a plain tag (`<my-react-app></my-react-app>`), so the idiomatic way to expose a React tree is as a custom element whose `connectedCallback` mounts a React root, and whose `disconnectedCallback` unmounts it. Attaching a Shadow DOM scopes the remote's styles so they can't leak into the host page — and can't be overwritten by it:
+Remotes are consumed by the host through a plain tag (`<my-react-app></my-react-app>`), so the idiomatic way to expose a React tree is as a custom element whose `connectedCallback` mounts a React root, and whose `disconnectedCallback` unmounts it. Attaching a Shadow DOM scopes the remote's styles so they can't leak into the host page — and can't be overwritten by it. See [Getting Started → `src/bootstrap.tsx`](getting-started.md#5-srcbootstraptsx) for the complete element.
 
-```tsx
-import { StrictMode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { styles } from './styles';
-import { TodoApp } from './TodoApp';
-
-class MyReactAppElement extends HTMLElement {
-  private root: Root | null = null;
-
-  connectedCallback() {
-    const shadow = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
-    const styleEl = document.createElement('style');
-    styleEl.textContent = styles;
-    shadow.appendChild(styleEl);
-
-    const mount = document.createElement('div');
-    shadow.appendChild(mount);
-
-    this.root = createRoot(mount);
-    this.root.render(<StrictMode><TodoApp /></StrictMode>);
-  }
-
-  disconnectedCallback() {
-    this.root?.unmount();
-    this.root = null;
-  }
-}
-
-if (!customElements.get('my-react-app')) {
-  customElements.define('my-react-app', MyReactAppElement);
-}
-```
-
-The entry point in your `federation.config.js`'s `exposes` map points at this file, and the host page simply renders `<my-react-app>`. No React in the host; no CSS leakage in either direction.
+The entry point in your `federation.config.js`'s `exposes` map points at this file, and the host page simply renders `<my-react-app>`. The host needs no React.
 
 ## Checklist
 

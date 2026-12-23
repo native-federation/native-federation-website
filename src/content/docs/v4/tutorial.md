@@ -34,7 +34,7 @@ npm i @angular-architects/native-federation -D
 
 > **Which package?** From **Angular 22** the adapter is back under its original name, `@angular-architects/native-federation` (22.x). If you are still on **Angular 20 or 21**, install `@angular-architects/native-federation-v4` instead — it's the same adapter under a different name, so substitute `-v4` in every command and import below. Pin the adapter to the same major as your Angular CLI.
 
-The package pulls in `@softarc/native-federation` (`^4.3.0`) and `@softarc/native-federation-orchestrator` (`^4.5.0`). The `init` step below also adds `es-module-shims` and rewires your build targets — nothing else to install up front.
+The package pulls in `@softarc/native-federation` and `@softarc/native-federation-orchestrator`. The `init` step below also adds `es-module-shims` and rewires your build targets — nothing else to install up front.
 
 ## 3. Initialize the Remote
 
@@ -59,27 +59,13 @@ ng g @angular-architects/native-federation:init --project shell --port 4200 --ty
 v4 configuration is **ESM** — the file is `federation.config.mjs` and uses `import` / `export default` instead of `require()` / `module.exports`. The generated host config at `projects/shell/federation.config.mjs`:
 
 ```js
-import { withNativeFederation, shareAll } from '@angular-architects/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@angular-architects/native-federation/config';
 
 export default withNativeFederation({
   name: 'shell',
 
-  shared: {
-    ...shareAll(
-      { singleton: true, strictVersion: true, requiredVersion: 'auto', build: 'package' },
-      {
-        overrides: {
-          '@angular/core': {
-            singleton: true,
-            strictVersion: true,
-            requiredVersion: 'auto',
-            build: 'package',
-            includeSecondaries: { keepAll: true },
-          },
-        },
-      },
-    ),
-  },
+  shared: fromPackageJson()
+    .patch(['@angular/*'], { includeSecondaries: { keepAll: true } }),
 
   skip: [
     'rxjs/ajax',
@@ -90,20 +76,21 @@ export default withNativeFederation({
   ],
 
   features: {
-    // ignoreUnusedDeps is enabled by default now
     denseChunking: true,
+    denseExternals: true,
+    strictImports: false,
   },
 });
 ```
 
-> **Note:** `ignoreUnusedDeps` is on by default in v4, so only the secondary entry points you actually import are shared. `@angular/core` opts out via `includeSecondaries: { keepAll: true }` so the framework is never split across versions. See [Angular Config](angular-adapter/configuration.md) for the full breakdown.
+> **Note:** `ignoreUnusedDeps` is on by default in v4, so only the secondary entry points you actually import are shared. The `@angular/*` packages opt out via `includeSecondaries: { keepAll: true }` so the framework is never split across versions. See [Angular Config](angular-adapter/configuration.md) for the full breakdown.
 
 ## 6. Remote Configuration
 
 The generated remote config at `projects/mfe1/federation.config.mjs` is the same, plus an `exposes` block:
 
 ```js
-import { withNativeFederation, shareAll } from '@angular-architects/native-federation/config';
+import { withNativeFederation, fromPackageJson } from '@angular-architects/native-federation/config';
 
 export default withNativeFederation({
   name: 'mfe1',
@@ -112,22 +99,8 @@ export default withNativeFederation({
     './Component': './projects/mfe1/src/app/app.component.ts',
   },
 
-  shared: {
-    ...shareAll(
-      { singleton: true, strictVersion: true, requiredVersion: 'auto', build: 'package' },
-      {
-        overrides: {
-          '@angular/core': {
-            singleton: true,
-            strictVersion: true,
-            requiredVersion: 'auto',
-            build: 'package',
-            includeSecondaries: { keepAll: true },
-          },
-        },
-      },
-    ),
-  },
+  shared: fromPackageJson()
+    .patch(['@angular/*'], { includeSecondaries: { keepAll: true } }),
 
   skip: [
     'rxjs/ajax',
@@ -139,6 +112,8 @@ export default withNativeFederation({
 
   features: {
     denseChunking: true,
+    denseExternals: true,
+    strictImports: false,
   },
 });
 ```
@@ -160,7 +135,7 @@ initFederation('federation.manifest.json', {
 
 Your original `main.ts` moved to `bootstrap.ts` untouched. The dynamic `import('./bootstrap')` is what keeps Angular out of the first chunk, so no shared dependency is evaluated before the import map exists.
 
-> **Note:** The adapter's `initFederation` is a wrapper around the **Orchestrator** — v4's runtime — which it configures with a shim import map, a console logger and your own `remoteEntry.json` as `hostRemoteEntry`. It adds semver-aware version resolution and caches `remoteEntry.json` files across reloads. The Classic Runtime it replaces is deprecated — see [v3 vs v4](v3-vs-v4.md#runtime-orchestrator-vs-classic). Its options are configured through `initFederation`'s second argument — see [Runtime → Options](angular-adapter/runtime.md#options).
+> **Note:** The adapter's `initFederation` is a wrapper around the **Orchestrator** — v4's runtime — which it configures with a shim import map, a console logger and your own `remoteEntry.json` as `hostRemoteEntry`. It adds semver-aware version resolution and can cache `remoteEntry.json` files across reloads, if you set a [persistent storage](orchestrator/configuration.md#storage). The Classic Runtime it replaces is deprecated — see [v3 vs v4](v3-vs-v4.md#runtime-orchestrator-vs-classic). Its options are configured through `initFederation`'s second argument — see [Runtime → Options](angular-adapter/runtime.md#options).
 
 ## 8. Federation Manifest
 

@@ -4,7 +4,7 @@
 
 The `/node` subpath gives you the same orchestrator runtime — version resolver, SRI verification, shared-scope handling, dynamic-init flow — running in a Node process. Use it for SSR, edge rendering, integration tests, server-side prerendering, or any other long-lived Node runtime that needs to import federated modules.
 
-It supersedes the deprecated [`@softarc/native-federation-node`](https://www.npmjs.com/package/@softarc/native-federation-node) package: the orchestrator's version resolver, integrity verification, shared-scope handling, and dynamic remote initialization (`initRemoteEntry`) are now all available on the server side. See [Migrating from `@softarc/native-federation-node`](#migrating) below.
+It replaces the deprecated [`@softarc/native-federation-node`](https://www.npmjs.com/package/@softarc/native-federation-node) package; see [Migrating](#migrating) below.
 
 ## Prerequisites
 
@@ -57,7 +57,7 @@ await initNodeFederation(
 );
 ```
 
-Each manifest entry can also be pinned against an SRI hash for integrity, the same way as in the browser:
+The manifest, its entries and the host entry can be pinned to an SRI hash the same way as in the browser, with a path in place of a URL where you like:
 
 ```js
 await initNodeFederation(
@@ -72,12 +72,11 @@ await initNodeFederation(
       url: './dist/browser/remoteEntry.json',
       integrity: 'sha384-…',
     },
-    manifestIntegrity: 'sha384-…',
   }
 );
 ```
 
-See [Security — Subresource Integrity](security.md#subresource-integrity) for the full picture.
+If the manifest is a file or URL instead of an object, pin the manifest itself with `manifestIntegrity: 'sha384-…'`. The loader does not check modules against the hashes in `remoteEntry.json`. See [Security — Pinning `remoteEntry.json` and `manifest.json`](security.md#pinning-remoteentryjson-and-manifestjson).
 
 ## API
 
@@ -122,17 +121,7 @@ Anything in `options` overrides the default. The returned `NativeFederationResul
 
 ## How the loader works
 
-`initNodeFederation` registers a customization hook (an ESM [loader](https://nodejs.org/api/module.html#customization-hooks)) that runs in its own worker thread. The main thread and the loader thread share a `MessageChannel`:
-
-```
-┌──────────────────────────┐                     ┌──────────────────────────┐
-│  main thread             │   set-import-map    │  loader thread           │
-│                          │ ──────────────────▶ │                          │
-│  initNodeFederation()    │                     │  resolve / load hooks    │
-│  builds the import map   │ ◀────────────────── │  rewrite specifiers      │
-│                          │  import-map-applied │                          │
-└──────────────────────────┘                     └──────────────────────────┘
-```
+`initNodeFederation` registers a customization hook (an ESM [loader](https://nodejs.org/api/module.html#customization-hooks)) that runs in its own worker thread and gets the import map over a `MessageChannel`.
 
 The loader hosts a W3C-compatible import-map resolve algorithm. For every `import(...)` call from user code, the `resolve` hook:
 
@@ -146,13 +135,13 @@ Only federated modules — import-map targets and the relative chunks they impor
 The `load` hook then handles three cases:
 
 - `nf-host:<spec>` → synthesizes a tiny ES module re-exporting from the host's instance (see [below](#host-instances)).
-- `http(s)://…` → short-circuits the default loader and fetches the source over the wire. A remote module that doesn't respond within 30 s fails the import with an error naming the URL, instead of hanging. A URL served by the same Node process can never answer, since that process is waiting on the import.
+- `http(s)://…` → short-circuits the default loader and fetches the source over the wire. A remote module that doesn't respond within 30 s (a fixed limit) fails the import with an error naming the URL, instead of hanging. A URL served by the same Node process can never answer, since that process is waiting on the import.
 - `file://` / `node:` / everything else → falls through normally.
 
-Both the import map and the host-instance set are pushed to the loader thread over the `MessageChannel` (`set-import-map` → `import-map-applied`, `set-host-instances` → `host-instances-applied`). The import map can be updated at any time after the initial install — e.g. when you add a new remote via `initRemoteEntry(...)` — and the loader picks up the new map on the next resolution. Updates are serialized: each post waits for the previous one to be acknowledged before posting.
+The import map can be updated at any time after the initial install — e.g. when you add a new remote via `initRemoteEntry(...)` — and the loader picks up the new map on the next resolution.
 
-> **Note:** The acknowledgement round-trip has a 10-second timeout
-> (`NODE_LOADER_CLIENT_ACK_TIMEOUT_MS`). If the loader thread fails to ack —
+> **Note:** The acknowledgement round-trip has a fixed
+> 10-second timeout. If the loader thread fails to ack —
 > e.g. because it crashed or was forcibly unregistered — `initNodeFederation`
 > rejects with an explicit `node-loader.client` error.
 
@@ -174,7 +163,7 @@ What `initNodeFederation` does when `hostInstances` is set (before the main init
 
 1. `resolveHostInstances(...)` produces a map of `specifier → module namespace` — for `'all'`/auto it imports each singleton; for an explicit map it's used as-is.
 2. Those namespaces are published on `globalThis.__NF_HOST_INSTANCES__`.
-3. The export *key names* per specifier are pushed to the loader hook via `setHostInstances` (over the same `MessageChannel`, acknowledged with `host-instances-applied`).
+3. The export *key names* per specifier are pushed to the loader hook.
 
 From then on the loader bridges any matching import:
 
@@ -225,7 +214,7 @@ Notable differences:
 - The signature is `initNodeFederation(manifest, options)` to match the browser `initFederation`, rather than a single options bag.
 - `relBundlePath` is gone. Point `hostRemoteEntry` directly at your host's `remoteEntry.json` (path, `file://`, or http URL).
 - The package no longer writes `node.importmap` or `federation-resolver.mjs` to your cwd. Everything is handed to the loader in-memory via `MessageChannel`.
-- Version resolution, shared scopes, integrity, and dynamic remote registration now work on the server exactly as they do in the browser — none of these existed in the old package.
+- Version resolution, shared scopes, integrity checks on the manifest and `remoteEntry.json`, and dynamic remote registration work on the server as they do in the browser — none of these existed in the old package.
 
 The old `nfstart` CLI is not ported. If you previously relied on it, replace it with a three-line entry script — see the [Quick start](#quick-start) above.
 
@@ -234,6 +223,7 @@ The old `nfstart` CLI is not ported. If you previously relied on it, replace it 
 ```js
 // server.entry.mjs
 import { initNodeFederation } from '@softarc/native-federation-orchestrator/node';
+import { consoleLogger } from '@softarc/native-federation-orchestrator/options';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -243,6 +233,7 @@ await initNodeFederation(
   pathToFileURL(resolve(BROWSER, 'federation.manifest.json')).href,
   {
     hostRemoteEntry: pathToFileURL(resolve(BROWSER, 'remoteEntry.json')).href,
+    logger: consoleLogger, // the default logger prints nothing
     logLevel: 'warn',
   }
 );
@@ -273,5 +264,5 @@ expect(greet('world')).toBe('hello, world!');
 - [Angular Adapter — SSR & Hydration](../angular-adapter/ssr.md) — the `node-preload` launch model that wires this entry into an Angular SSR app.
 - [The orchestrator node docs](https://github.com/native-federation/orchestrator/blob/main/docs/node.md) — the upstream version of this page.
 - [Configuration](configuration.md) — the full `initFederation` options surface; the Node entry accepts the same shape.
-- [Security — Subresource Integrity](security.md#subresource-integrity) — pinning manifest, `remoteEntry.json` and modules; works the same way on Node as in the browser.
+- [Security — Subresource Integrity](security.md#subresource-integrity) — pinning the manifest and `remoteEntry.json` works the same way on Node as in the browser. Modules are not checked on Node.
 - [Version Resolver — Dynamic init](version-resolver.md#dynamic-init) — adding remotes at runtime; the Node entry's `initRemoteEntry` follows the same rules.

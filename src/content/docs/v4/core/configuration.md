@@ -45,7 +45,7 @@ export default withNativeFederation({
 | `sharedMappings` | `Array<string \| [string[], ExternalConfig]>` | all `tsconfig` paths | Paths mapped in your `tsconfig` that should be treated as shared (monorepo-internal libraries). Entries are matched as **patterns**, and each can carry its own `ExternalConfig`. |
 | `platform` | `'browser' \| 'node'` | `'browser'` | Default platform for shared externals that don't set their own. |
 | `chunks` | `boolean` | `true` | Default code-splitting behavior for shared dependencies. Set to `false` to bundle each shared package as a single file. |
-| `skip` | `string[]` | *see skip list* | Packages (or mapped paths) to exclude from sharing. Merged with the built-in skip list. |
+| `skip` | `(string \| RegExp \| (name) => boolean)[]` | `[]` | Packages (or mapped paths) to exclude from sharing. See [skip](#skip). |
 | `externals` | `string[]` | `[]` | Specifiers something else provides at runtime (the host page, another loader). They reach the bundler as externals, so they stay bare imports, but they are never published in `remoteEntry.json`. |
 | `shareScope` | `string` | *undefined* | Optional share scope name, propagated to every shared external. |
 | `features` | `{ mappingVersion?, ignoreUnusedDeps?, denseChunking?, denseExternals?, integrityHashes?, synthesizeCjsExports?, strictImports? }` | see below | Feature flags — [details below](#feature-flags). |
@@ -136,32 +136,11 @@ export default withNativeFederation({
 
 Without arguments, `fromPackageJson()` shares every dependency with `singleton`, `strictVersion`, `requiredVersion: 'auto'` and `build: 'package'`. A base config you pass replaces that default instead of merging into it.
 
-`fromPackageJson` returns a fluent builder (`.only()`, `.skip()`, `.override()`, `.patch()`) that you pass to `shared` as is. To hand-pick packages, select them with `.only([...])` and give any of them a config of their own with `.override({...})`. The older `shareAll` and `share` helpers and the builder's `.get()` are deprecated. The builder is covered in full on [Sharing Dependencies](sharing.md).
-
-Every per-package option (`singleton`, `strictVersion`, `requiredVersion`, `includeSecondaries`, `build`, `chunks`, `platform`, `shareScope`, `pool`, `preload`) is documented on [Sharing Dependencies](sharing.md).
+It returns a fluent builder (`.only()`, `.skip()`, `.override()`, `.patch()`) that you pass to `shared` as is. The builder and every per-package option (`singleton`, `strictVersion`, `requiredVersion`, `includeSecondaries`, `build`, `chunks`, `platform`, `shareScope`, `pool`, `preload`) are documented on [Sharing Dependencies](sharing.md). The older `shareAll` and `share` helpers and the builder's `.get()` are [deprecated](sharing.md#deprecated-shareall-and-share).
 
 ### Empty vs. populated `shared`
 
 An explicit empty object (`shared: {}`) means **share nothing**: the bundler inlines every dependency into the remote, which lets esbuild aggressively tree-shake — great for a single MFE in isolation, bad when you have many remotes pulling in the same libraries independently.
-
-### Per-package overrides
-
-`fromPackageJson` applies the same defaults to every dependency in your `package.json`. `.patch()` merges extra options into some of them; `.override()` gives a package a complete config of its own:
-
-```js
-shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' })
-  .patch(['@angular/core'], { includeSecondaries: { keepAll: true } })
-  .override({
-    rxjs: {
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: 'auto',
-      includeSecondaries: { resolveGlob: true },
-    },
-  }),
-```
-
-> **Deprecated:** `shareAll(cfg, { overrides })` still works, but is deprecated. Pass `fromPackageJson(cfg)` as `shared` and use `.skip()` and `.override()` in place of its options.
 
 ## sharedMappings
 
@@ -351,7 +330,11 @@ Wildcard expansion applies the same rule quietly: matches that aren't entry poin
 
 ## skip
 
-`withNativeFederation` merges your `skip` with the built-in [`DEFAULT_SKIP_LIST`](#the-default-skip-list). Each entry can be a string, a regular expression or a predicate — the full package name (including any secondary entry point) is matched against all three forms:
+`skip` takes packages and mapped paths out of sharing. Each entry takes one of three forms, matched against the full package name including any secondary entry point:
+
+- `string` — exact match: `'rxjs/testing'` skips only that secondary, and `'react-dom'` still shares `react-dom/client`. To skip a package with its secondaries, use one of the other forms, or `.skip()` on [`fromPackageJson`](sharing.md#frompackagejson-recommended), which drops the package before its secondaries are looked up.
+- `RegExp` — tested with `.test(name)`.
+- `(name: string) => boolean` — a predicate, useful for prefix matches like `(pkg) => pkg.startsWith('@angular/cdk')`.
 
 ```js
 skip: [
@@ -359,19 +342,21 @@ skip: [
   'rxjs/fetch',
   'rxjs/testing',
   'rxjs/webSocket',
-  /^@types\//,
+  /^@org\/internal-/,
 ]
 ```
 
-> **Note:** **"Skip" doesn't remove the package.** The package is still installed and still bundled into the micro-frontend — it just isn't extracted into a shared external. A skipped package continues to run locally in that remote; it just isn't de-duplicated across remotes.
+> **Note:** **"Skip" doesn't remove the package.** The package is still installed and still bundled into the micro-frontend or its shared externals — it just isn't extracted into a shared external of its own. A skipped package continues to run locally in that remote; it just isn't de-duplicated across remotes.
 
 ### The default skip list
 
-Exported from `@softarc/native-federation/config` as `DEFAULT_SKIP_LIST`. Out of the box it covers:
+Exported from `@softarc/native-federation/config` as `DEFAULT_SKIP_LIST`. `fromPackageJson`, `shareAll` and `share` apply it, and so does the core when you omit `shared`. It is not merged with the top-level `skip`, so a `shared` object you write by hand isn't filtered by it. It covers:
 
-- every Native Federation package itself (`@softarc/native-federation`, `-core`, `-esbuild`, `-runtime`, `-orchestrator`, `vanilla-native-federation`)
+- every Native Federation package itself (`@softarc/native-federation`, `-core`, `-node`, `-esbuild`, `-runtime`, `-orchestrator`, `vanilla-native-federation`)
 - `es-module-shims` — the import-map polyfill
-- `tslib/` and everything under `@types/`
+- everything under `@types/`
+
+The list also holds `'tslib/'`, but that matches nothing: `tslib` itself is shared.
 
 ## chunks
 
@@ -434,7 +419,7 @@ All feature flags live under `features` on the config. `ignoreUnusedDeps`, `mapp
 
 ### When to leave `ignoreUnusedDeps` on (and when to override it)
 
-The feature is on by default because most builds benefit from it: unused secondaries never enter `remoteEntry.json`, build output stays small, and glob-expanded libraries (RxJS, Material) don't explode. But it has a subtle interaction with cross-remote version resolution — if two remotes share different versions of Angular and one of them hasn't used `@angular/core/rxjs-interop`, the remote that does use it ends up running its own copy of the whole framework (the orchestrator never serves one package from two builds). Opt out per-package with `includeSecondaries: { keepAll: true }` for tightly-coupled framework libraries. See [Downsides of treeshaking shared packages](sharing.md#downsides-of-treeshaking-shared-packages) for the full scenario.
+The feature is on by default because most builds benefit from it: unused secondaries never enter `remoteEntry.json`, build output stays small, and glob-expanded libraries (RxJS, Material) don't explode. The exception is a tightly-coupled framework library: a remote that imports a secondary entry point the serving build pruned runs its own copy of the whole framework. Opt out per-package with `includeSecondaries: { keepAll: true }`. See [Downsides of treeshaking shared packages](sharing.md#downsides-of-treeshaking-shared-packages) for the full scenario.
 
 ### Unresolvable bare imports
 
@@ -500,13 +485,6 @@ shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion:
 features: { ignoreUnusedDeps: true },
 ```
 
-### Isolate one package with its own chunking strategy
-
-```js
-shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: 'auto' })
-  .patch(['very-large-lib'], { build: 'package', chunks: false }),
-```
-
 ### A minimal remote with no sharing (smallest possible bundle)
 
 ```js
@@ -551,5 +529,3 @@ export default withNativeFederation({
   },
 });
 ```
-
-For details on each `shared` entry's options — `singleton`, `strictVersion`, `requiredVersion`, `includeSecondaries`, `chunks`, `build`, `platform` — see [Sharing Dependencies](sharing.md).

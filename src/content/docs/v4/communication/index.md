@@ -6,18 +6,7 @@ Micro frontends that ship on their own schedules can't hold references to each o
 
 ## Quick start
 
-```bash
-npm install @softarc/native-federation-communication
-```
-
-There are two roles:
-
-1. **The host installs the bus, once.** Make this the first import of the module that `initFederation` loads, often `bootstrap.ts`. `main.ts` is too early: shared packages resolve only after `initFederation`. Without a build step, load the [`install.js` script tag](getting-started.md#with-a-script-tag) instead.
-
-   ```js
-   import '@softarc/native-federation-communication/install';
-   ```
-
+1. **The host installs the bus, once**, by importing `@softarc/native-federation-communication/install` or loading a script tag. [Getting Started](getting-started.md#install) shows where: `main.ts` is too early.
 2. **The host and every remote import `bus`** and talk over named channels:
 
    ```js
@@ -34,7 +23,7 @@ There are two roles:
    bus.emit('ui:toast', { text: 'Added to cart' }, { retain: false });
    ```
 
-A remote loaded by a host never installs a bus. A remote that also runs on its own installs one in its standalone entry. If the host hasn't installed one, `bus` drops every call and logs a [warning](api.md#without-an-installed-bus).
+A remote loaded by a host never installs a bus; one that also runs on its own does so in its [standalone entry](getting-started.md#with-a-bundler). If the host hasn't installed one, `bus` drops every call and logs a [warning](api.md#without-an-installed-bus).
 
 > [!TIP] **Keep communication rare.** Navigation state belongs in the URL, data from a parent to a child component in attributes. Reach for the bus when two micro frontends that don't know each other must share a value.
 

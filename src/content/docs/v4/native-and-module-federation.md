@@ -4,9 +4,9 @@
 
 Native Federation can work alongside webpack Module Federation. This guide covers how to combine both technologies and how to migrate from Module Federation to Native Federation.
 
-## Same API, Different Runtime
+## Similar API, Different Runtime
 
-The package `@angular-architects/native-federation` uses the same API as `@angular-architects/module-federation`. To switch, simply change your imports to the native-federation package. Do not mix imports from both packages in the same application.
+The API of `@angular-architects/native-federation` is similar to that of `@angular-architects/module-federation`, but not identical: the config is an ESM file (`federation.config.mjs`), dependencies are shared with `fromPackageJson`, and `initFederation` returns the `loadRemoteModule` to use. Do not mix imports from both packages in the same application.
 
 ## Side-by-Side Usage
 
@@ -28,10 +28,9 @@ If you're currently using Angular with webpack Module Federation and want to mig
 | --- | --- | --- |
 | Build Tool | webpack | esbuild (via Angular CLI) |
 | Module Format | webpack modules | ESM + Import Maps |
-| Configuration API | Identical | Identical |
 | Build Speed | Standard webpack | Fast esbuild + caching |
 | Future-Proof | Tied to webpack | Web standards-based |
 
 ## Updates
 
-You can use `ng update` to update Native Federation to the latest version. For notes specific to upgrading to version 18, see the [Version 18 Update Guide](https://github.com/angular-architects/module-federation-plugin/blob/main/libs/native-federation/docs/update18.md).
+You can use `ng update` to update Native Federation to the latest version. See [Schematics → update22](angular-adapter/schematics.md#update22-angular-22).

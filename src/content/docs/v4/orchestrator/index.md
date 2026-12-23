@@ -17,13 +17,9 @@ Compared to the classic runtime, the orchestrator adds five things:
 - **Built-in Trusted Types & SRI.** The two DOM sinks (the injected `<script type="importmap">` and the dynamic `import()`) flow through a vetted Trusted Types policy, and every artifact the orchestrator touches — the manifest, every `remoteEntry.json`, every JavaScript module — can be pinned against an SRI hash. See [Security](security.md).
 - **Server-side orchestration.** The same pipeline runs in Node through `@softarc/native-federation-orchestrator/node`, so SSR / edge-render hosts use the same version resolver, SRI verification and dynamic-init flow as the browser. See [Node.js / SSR](node.md).
 
-The orchestrator stays fully compatible with the Native Federation ecosystem — any remote built with `@softarc/native-federation` (v3 or v4) that emits a standard `remoteEntry.json` can be loaded by it.
-
 ## SSR
 
 On **v4** the Orchestrator runs server-side too, so remote modules **execute during SSR itself** — not just client-side after the page arrives. The [`/node` entry](node.md) installs a `module.register()` loader hook and can bridge the host's shared singletons (`hostInstances`) so a remote's `@angular/core` resolves to the host's single instance. For Angular, the adapter's `node-preload` sets up the server side for you — see [Angular Adapter → SSR & Hydration](../angular-adapter/ssr.md).
-
-> On v3 the Orchestrator was browser-only; a server-rendered host worked but loaded its remotes client-side after the page arrived. True SSR execution is a v4 capability via the `/node` entry.
 
 > **Note:** New to Native Federation? Start with the [Architecture Overview](../architecture.md) and [Mental Model](../mental-model.md). For a focused comparison between the Orchestrator and the deprecated Classic Runtime — semver resolution, caching, what changes when you move across — see [v3 vs v4](../v3-vs-v4.md).
 
@@ -41,9 +37,7 @@ On **v4** the Orchestrator runs server-side too, so remote modules **execute dur
 
 ## Legacy Runtime
 
-The classic runtime — `@softarc/native-federation-runtime` — was Native Federation's original browser runtime: one version of each shared dependency per scope, no semver resolution, no persistent caching. It shipped through v3 and v4 (up to `4.1.2`) and is now **deprecated and end-of-life** on npm, with the Orchestrator named as its replacement. Existing installs keep working — same `remoteEntry.json` contract — but there will be no further fixes or features.
-
-Its API pages live in the [v3 docs](/docs/v3/runtime/) rather than here: they document an `initFederation` / `loadRemoteModule` pair close enough to the Orchestrator's to be mistaken for it. [Legacy Runtime](../runtime/index.md) is what remains in this tree — a summary of the gaps that motivated the Orchestrator. To move off, see [Migration to v4](../migration.md) and [v3 vs v4](../v3-vs-v4.md).
+The classic runtime, `@softarc/native-federation-runtime`, is **deprecated and end-of-life**: use the Orchestrator. Existing installs keep working, but get no further fixes or features. [Legacy Runtime](../runtime/index.md) lists what it lacks, and its API pages live in the [v3 docs](/docs/v3/runtime/). To move off, see [Migration to v4](../migration.md) and [v3 vs v4](../v3-vs-v4.md).
 
 ## Example repositories
 

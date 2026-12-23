@@ -37,22 +37,20 @@ The `FederationConfig` type is exported from this entry point too, next to the `
 
 ## What `withNativeFederation` Adds
 
-The Angular wrapper does three things and then delegates to the core:
-
-1. If you didn't set `platform` explicitly, it infers it from your shared dependencies (see [below](#platform-inference)).
-2. It calls the core's `withNativeFederation` with your config.
-3. If `features.ignoreUnusedDeps` is _off_, it strips every `@angular/common/locales/*` entry from the resulting shared map. This preserves backwards-compatibility with v3 setups where Angular's locale data needed to be pulled in differently.
+If you didn't set `platform` explicitly, the Angular wrapper infers it from your shared dependencies (see [below](#platform-inference)). Then it calls the core's `withNativeFederation` with your config.
 
 Everything else — `name`, `exposes`, `shared`, `sharedMappings`, `skip`, `chunks`, `features`, build modes, … — comes from the core and lives in `federation.config.mjs`. See the [core configuration reference](../core/configuration.md) for the complete schema.
 
 ## NG_SKIP_LIST
 
-The Angular `share` and `shareAll` default to `NG_SKIP_LIST` instead of the core's `DEFAULT_SKIP_LIST`. The list extends the core defaults with packages that should never be shared in an Angular project:
+The Angular `fromPackageJson`, `share` and `shareAll` use `NG_SKIP_LIST` instead of the core's `DEFAULT_SKIP_LIST`. The list extends the core defaults with packages that should never be shared in an Angular project:
 
 ```ts
 export const NG_SKIP_LIST: SkipList = [
   ...DEFAULT_SKIP_LIST,
   "@angular-architects/native-federation",
+  "@angular-architects/native-federation/config",
+  "@angular-architects/native-federation/internal",
   "zone.js",
   "@angular/localize",
   "@angular/localize/init",
@@ -73,6 +71,8 @@ Why these:
 - **`@nx/angular`** is dev-only.
 - **Any `@angular/.../testing`** entry — these are not part of the runtime.
 
+If you omit `shared`, only the core's `DEFAULT_SKIP_LIST` applies, so packages such as `zone.js` are shared.
+
 You can pass your own skip list to `shareAll` or `share`:
 
 ```ts
@@ -86,7 +86,7 @@ For the broader semantics of `skip` (entry-by-entry exclusion vs. the global ski
 
 ## Building the Shared Config from package.json
 
-As an alternative to `shareAll`, the `fromPackageJson` builder derives the shared config from your `package.json` and returns a fluent builder you can refine before handing it to `withNativeFederation`:
+The `fromPackageJson` builder derives the shared config from your `package.json` and returns a fluent builder you can refine before handing it to `withNativeFederation`:
 
 ```ts
 import {
@@ -101,13 +101,13 @@ export default withNativeFederation({
 });
 ```
 
-The base config is optional. Without one every dependency is shared with `singleton`, `strictVersion`, `requiredVersion: 'auto'` and `build: 'package'`; a base config you pass replaces that default instead of merging into it. See [core → `fromPackageJson`](../core/sharing.md#frompackagejson-recommended).
+The base config is optional; pass one to replace the default options. See [core → `fromPackageJson`](../core/sharing.md#frompackagejson-recommended) for the default and the builder methods.
 
-Unlike the core's `fromPackageJson`, this adapter's version pre-seeds `NG_SKIP_LIST` — the same list `shareAll` uses — so Angular-internal and localization packages are skipped out of the box and `.skip()` only lists what is specific to your app. The builder methods (`.only`, `.skip`, `.override`, `.patch`) are otherwise identical, and `shared` takes the builder as is; `.get()` and the `share` helper are deprecated, as in the core. See [core configuration → shared](../core/configuration.md#shared--the-share-helpers).
+Unlike the core's `fromPackageJson`, this adapter's version pre-seeds `NG_SKIP_LIST` — the same list `shareAll` uses — so Angular-internal and localization packages are skipped out of the box and `.skip()` only lists what is specific to your app. The builder is otherwise identical. `shareAll`, `share` and `.get()` are [deprecated](../core/sharing.md#deprecated-shareall-and-share), as in the core.
 
 ## Platform Inference
 
-Native Federation builds for either `browser` (default) or `node`. The core requires you to set `platform` explicitly; the Angular wrapper infers it: if any shared dependency starts with `@angular/platform-server` or `@angular/ssr`, it sets `platform: 'node'`. Otherwise it stays on `browser`. A builder passed as `shared` is resolved first, so the inference sees the packages it shares.
+Native Federation builds for either `browser` (default) or `node`. The Angular wrapper infers `platform` when you don't set it: if any shared dependency starts with `@angular/platform-server` or `@angular/ssr`, it sets `platform: 'node'`. Otherwise it stays on `browser`. A builder passed as `shared` is resolved first, so the inference sees the packages it shares.
 
 You can always override:
 
@@ -121,61 +121,7 @@ export default withNativeFederation({
 
 ## shareAngularLocales & Locale Handling
 
-Angular ships per-locale data as separate files under `@angular/common/locales`. They aren't proper subpath exports, so the standard share helpers can't pick them up. The adapter has two answers:
-
-### The recommended path: `ignoreUnusedDeps`
-
-Locale loading works out of the box if you opt into `ignoreUnusedDeps` (the default for new projects):
-
-```ts
-export default withNativeFederation({
-  // ...
-  features: {
-    ignoreUnusedDeps: true,
-  },
-});
-```
-
-The core scans your entry points and only ships the locale files you actually import. Nothing extra to configure.
-
-### The fallback: `shareAngularLocales`
-
-If you can't enable `ignoreUnusedDeps`, declare the locales explicitly:
-
-```ts
-import {
-  withNativeFederation,
-  shareAll,
-  shareAngularLocales,
-} from "@angular-architects/native-federation/config";
-
-export default withNativeFederation({
-  name: "mfe1",
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: "auto",
-    }),
-    ...shareAngularLocales(["en", "de", "fr"]),
-  },
-});
-```
-
-`shareAngularLocales(keys, opts?)` generates one shared entry per locale key (`@angular/common/locales/<key>`), published at the installed `@angular/common` version. Pass `opts.config` to override the default `{ singleton: true, strictVersion: true, requiredVersion: 'auto' }`; pass `opts.legacy: true` to use the old `.mjs` filenames if your `@angular/common` still ships them.
-
-It also takes `opts.pool` and `opts.build`, which win over the same fields in `config`. Set them the way `@angular/common` is shared, so the locales join its pool and its bundle. With a different `build`, the locale lands in a second bundle and the remote publishes a second `@angular/common` record:
-
-```ts
-shared: {
-  ...shareAll({ singleton: true, strictVersion: true, requiredVersion: "auto", build: "package" }),
-  ...shareAngularLocales(["en", "de", "fr"], { build: "package" }),
-},
-```
-
-When `@angular/common` is in a [pool](../orchestrator/pooling.md), pass the same label as `pool`.
-
-See [Localization](localization.md) for the wider context.
+Angular ships per-locale data as separate files under `@angular/common/locales`. With `features.ignoreUnusedDeps` on (the default), the locales you import are shared without extra configuration. If you can't use it, list them with `shareAngularLocales`. See [Localization](localization.md) for both, including the `pool` and `build` options.
 
 ## Version-Pinned Share Scopes
 
@@ -239,18 +185,7 @@ export default withNativeFederation({
 
 ## Shared Mappings
 
-Workspace libraries mapped in `compilerOptions.paths` are shared via `sharedMappings`. Besides plain strings, an entry can pair a list of patterns with an `ExternalConfig`, so a mapped path carries the same metadata as a shared npm package:
-
-```ts
-export default withNativeFederation({
-  sharedMappings: [
-    "@my-org/auth-lib",
-    [["@my-org/ui/*"], { singleton: false }],
-  ],
-});
-```
-
-For more than a couple of entries, the adapter re-exports the core's `mappingsFromWorkspace` builder, so a config file can reach it without depending on `@softarc/native-federation` directly:
+Workspace libraries mapped in `compilerOptions.paths` are shared via `sharedMappings`, exactly as in the core. The adapter re-exports the core's `mappingsFromWorkspace` builder, so a config file can reach it without depending on `@softarc/native-federation` directly:
 
 ```ts
 import {
@@ -268,9 +203,7 @@ export default withNativeFederation({
 });
 ```
 
-The builder also has `.package(prefix, cfg?)`, which declares where a mapped library begins and ends when slashes in your workspace mark a domain rather than a package (`@shared/components/table` vs `@shared/components/collapse`). See [core configuration → Declaring mapping packages](../core/configuration.md#declaring-mapping-packages).
-
-See [core configuration → sharedMappings](../core/configuration.md#sharedmappings) for the builder methods, which `ExternalConfig` properties a mapping honours, how `includeSecondaries: { keepAll: true, resolveGlob: true }` keeps mappings nothing imports, and why only barrel imports can be shared as a mapped path.
+See [core configuration → sharedMappings](../core/configuration.md#sharedmappings) for the builder methods, the array form, [declaring mapping packages](../core/configuration.md#declaring-mapping-packages), which `ExternalConfig` properties a mapping honours, how `includeSecondaries: { keepAll: true, resolveGlob: true }` keeps mappings nothing imports, and why only barrel imports can be shared as a mapped path.
 
 ## What the Schematic Generates
 
