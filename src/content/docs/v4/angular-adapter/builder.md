@@ -117,8 +117,6 @@ Every property below comes from `src/builders/build/schema.json`:
 | `skipHtmlTransform` | `boolean` | `false` | Skip the `index.html` rewrite (script tags → `type="module-shim"` + `esms-options`). Useful if you template `index.html` yourself. |
 | `buildNotifications` | `object` | `{ enable: true, endpoint: '/@angular-architects/native-federation:build-notifications' }` | Server-Sent Events stream that notifies a host when a remote finishes (re)building. See [below](#dev-server--hot-reload). |
 
-> **Note:** _Fixed in 22.3.3:_ when the Angular target sets no `conditions`, packages resolve to their `production` / `development` exports again, in the app and in the federation bundles. Before, they fell back to their default export.
-
 ## The Remote Builder
 
 > [!WARNING] **Experimental.** The `:remote` builder may change between releases. It isn't available in the `-v4` package for Angular 20/21.
@@ -159,8 +157,6 @@ There is no Angular `target` to inherit from, so compile options such as `optimi
 | `polyfills` | `string[]` | `[]` | The polyfills of the host that loads this remote. They aren't bundled: listing `zone.js` makes the remote downlevel `async`/`await` for Zone.js. Leave it empty when the host is zoneless. |
 
 `stylePreprocessorOptions`, `inlineStyleLanguage`, `fileReplacements`, `preserveSymlinks` and `verbose` are accepted too, as on Angular's application builder.
-
-_Since 22.3.3_ `--watch` also removes deleted and renamed assets from the output, and ignores changes in the output and cache folders, so a rebuild no longer triggers the next one.
 
 ## tsConfig and Module Resolution
 
