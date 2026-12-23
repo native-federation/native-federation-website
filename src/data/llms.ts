@@ -23,6 +23,19 @@ const LAYERS_V3 = `The v3 ecosystem is split into three layers:
 
 The v4 **Orchestrator** (\`@softarc/native-federation-orchestrator\`) reads the same \`remoteEntry.json\` contract and can be opted into on v3; its reference lives in the v4 tree.`;
 
+// `{id}` becomes the markdown URL of that page; an unknown id fails the build.
+const READING_PATHS: Partial<Record<Version, string>> = {
+	v4: `## Where to start
+
+Read only what your task needs. The other pages are reference.
+
+- **First app with Angular:** [Getting Started]({angular-adapter/getting-started}), then [Runtime]({angular-adapter/runtime}) to load remotes from the host.
+- **First app with React or another framework, using esbuild:** [Getting Started]({adapters/esbuild/getting-started}) for the remote, then [Orchestrator]({orchestrator/getting-started}) for the host.
+- **Remotes that deploy separately:** "Releasing a remote" in [Orchestrator]({orchestrator/getting-started}), "Per-Package Options" in [Sharing Dependencies]({core/sharing}) for version ranges, and "\`strictVersion\` in detail" in [Version Resolver]({orchestrator/version-resolver}) for what happens on a conflict. Read [Dependency Pooling]({orchestrator/pooling}) only if packages that must have matching versions, such as \`@angular/*\`, can end up mixed.
+- **Monorepo with shared libraries:** "sharedMappings" in [federation.config.mjs]({core/configuration}). If its apps deploy separately, also read "Shared mappings" in [Sharing Dependencies]({core/sharing}).
+- **Something fails:** look up the error text or symptom in [Troubleshooting]({faq}).`,
+};
+
 const HEADERS: Record<Version, string> = {
 	v5: `# Native Federation (v5 — preview)
 
@@ -52,16 +65,19 @@ const DESCRIPTIONS: Record<string, string> = {
 	architecture: 'how hosts, remotes, the builder, and the runtime fit together',
 	'mental-model': 'core concepts for reasoning about Native Federation',
 	terminology: 'glossary of host, remote, shared, exposed, import map, etc.',
-	tutorial: 'end-to-end walkthrough building a host and a remote',
+	tutorial: 'build an Angular host and remote, end to end',
 	example: 'the original webpack Module Federation plugin example, migrated to Native Federation',
 	'v3-vs-v4': 'what changed between majors',
 	migration: 'upgrade steps from v3',
 
 	orchestrator: 'what the orchestrator solves and when to use it',
-	'orchestrator/architecture': 'internal design and extension points',
+	'orchestrator/getting-started':
+		'load remotes in a host: the quickstart script, a custom setup, `loadRemoteModule`, and how to release a remote',
+	'orchestrator/architecture': 'how it works at runtime: the steps, what it caches and the generated import map',
 	'orchestrator/configuration': 'every config option',
 	'orchestrator/version-resolver': 'how shared-dependency version conflicts are resolved',
-	'orchestrator/pooling': 'isolating shared dependencies into separate pools',
+	'orchestrator/pooling':
+		'keep packages that must have matching versions together; matters when remotes deploy separately',
 	'orchestrator/event-registry':
 		'`window.__NF_REGISTRY__` — race-free init, cross-MFE resources and event streams; deprecated in favour of the communication bus',
 	'orchestrator/node': '`initNodeFederation` and the `module.register()` loader hook',
@@ -123,6 +139,10 @@ const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 	v4: {
 		faq: 'look up an error text or symptom; read only when something fails',
 		core: 'what the core package does; read only to write an adapter or work on Native Federation itself',
+		'core/configuration': 'every option on `withNativeFederation`, including `sharedMappings` for monorepo libraries',
+		'core/sharing': 'share npm packages with `fromPackageJson`: `singleton`, `strictVersion`, version ranges, secondary entry points',
+		'adapters/esbuild/getting-started': 'build a React remote and load it in a plain HTML page',
+		'angular-adapter/runtime': '`initFederation`, `loadRemoteModule`, the manifest, and dynamic remotes',
 		'core/getting-started': 'call the core builder from your own build script, without an adapter\'s builder',
 	},
 	v5: {
@@ -167,18 +187,23 @@ export async function buildLlmsTxt(version: Version): Promise<string> {
 			.map((entry) => [entry.id.slice(version.length + 1), entry.filePath!.replace(/^src\/content\/docs\//, '')]),
 	);
 
+	const urlOf = (id: string) => {
+		if (!sourceOf.has(id)) throw new Error(`llms.txt links to '${id}', which is not a ${version} page.`);
+		return `${SITE}/docs/${sourceOf.get(id)}`;
+	};
+	const readingPaths = READING_PATHS[version]?.replace(/\{([^}]+)\}/g, (_, id) => urlOf(id)) ?? '';
+
 	const sections = navFor(version).map((group) => {
 		const lines = group.items
 			// Cross-version pointers are indexed by the other version's file.
 			.filter((item) => !item.href && sourceOf.has(item.id))
 			.map((item) => {
-				const url = `${SITE}/docs/${sourceOf.get(item.id)}`;
 				const description = VERSION_DESCRIPTIONS[version]?.[item.id] ?? DESCRIPTIONS[item.id];
-				return `- [${item.label}](${url})${description ? `: ${description}` : ''}`;
+				return `- [${item.label}](${urlOf(item.id)})${description ? `: ${description}` : ''}`;
 			});
 		// A section of only cross-version pointers has nothing to index here.
 		return lines.length ? `## ${group.section}\n\n${lines.join('\n')}` : '';
 	});
 
-	return `${HEADERS[version]}\n\n${sections.filter(Boolean).join('\n\n')}\n`;
+	return `${[HEADERS[version], readingPaths, ...sections].filter(Boolean).join('\n\n')}\n`;
 }
