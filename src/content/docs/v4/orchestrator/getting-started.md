@@ -368,6 +368,12 @@ await initFederation({
 
 In this form the host participates in federation but doesn't win version fights — its shared dependencies go through the same resolver as every other remote, which is useful when the host is just another peer rather than the authority.
 
+## Releasing a remote
+
+1. Upload the hashed files first and `remoteEntry.json` last.
+2. Keep the old files: open tabs, and other remotes that share a package from this build, still load them.
+3. Serve `remoteEntry.json` and the manifest with `Cache-Control: no-cache`. Hashed files never change, so they can be cached for good.
+
 ## Framework integration
 
 The orchestrator only needs a browser and a script tag, so it drops into any framework. Below is the Angular flow; the same pattern works for Vue, Svelte and other SPA frameworks — initialize first, bootstrap second.

@@ -96,5 +96,6 @@ The entry point in your `federation.config.js`'s `exposes` map points at this fi
 ## Checklist
 
 - Share `react` and `react-dom` as _singletons_ with `includeSecondaries: { keepAll: true }`.
+- Keep the published React range as low as your code allows, also after upgrading React. Set it yourself, for example `.patch(['react', 'react-dom'], { requiredVersion: '^19.2.0' })`, because `'auto'` follows your `package.json`. A remote whose range rejects the host's React runs its own copy, and a shared library that uses hooks can then fail in any remote with React error #321. If remotes must run different React versions, see [Dependency Pooling](../../orchestrator/pooling.md).
 - Pass `REACT_SKIP_LIST` to `fromPackageJson(...).skip(...)`.
 - Expose a custom element with Shadow DOM so the remote is drop-in on any host.

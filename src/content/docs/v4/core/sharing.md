@@ -173,7 +173,7 @@ The examples below patch one package onto the base options every dependency gets
 
 With `'auto'`, the helper looks up the version in the closest `package.json`. This helps resolve unmet peer dependencies and is the recommended default.
 
-When the declared value isn't a semver range — `catalog:`, `workspace:*`, `npm:…`, `file:…` or a dist-tag like `latest` — the emitted range is `~` on the installed version, floored to its minor: `17.3.5` becomes `~17.3.0`, and a prerelease keeps its tag (`~18.0.0-rc.1`). With nothing installed, or an installed `package.json` without a valid `version`, the declared value is published as written, so give a workspace package referenced with `workspace:*` a `version`.
+When the declared value isn't a semver range — `catalog:`, `workspace:*`, `npm:…`, `file:…` or a dist-tag like `latest` — the emitted range is `~` on the installed version, floored to its minor: `17.3.5` becomes `~17.3.0`, and a prerelease keeps its tag (`~18.0.0-rc.1`). With nothing installed, or an installed `package.json` without a valid `version`, the declared value is published as written, so give a workspace package referenced with `workspace:*` a `version`. A tarball or `file:` library at 1.0.0 and 1.1.0 therefore loads twice. `requiredVersion: { range: '^' }` shares it, unless the host ships an older version.
 
 ### Choosing the emitted range
 
@@ -438,7 +438,7 @@ sharedMappings: [
 sharedMappings: [[['@my-org/ui/*'], { requiredVersion: { range: '^' } }]],
 ```
 
-A mapped path defaults to `~<version>` — an in-workspace library moves in lockstep with nothing, so `~` is the safest bet — and that default also holds for an object that names no `range`. It is the one place mappings differ from a shared package.
+A mapped path defaults to `~<version>`, which keeps a remote off a version it wasn't built against; that default also holds for an object that names no `range`. The price is a second instance: if remotes deploy separately, a minor bump, or any bump above the version the host ships, gives the bumped remote or its neighbours their own copy. Redeploy every app that shares a stateful library together, or set `strictVersion: false` to always keep one copy, possibly an older one. An older copy breaks a remote that imports a newer export. The `~` default is the one place mappings differ from a shared package.
 
 Give a mapping an npm-style name (`package` or `@company/package`, lowercase); any other name warns, unless a [declared mapping package](configuration.md#declaring-mapping-packages) covers it. Mapped paths are read from the tsconfig the build compiles with — see [sharedMappings](configuration.md#sharedmappings).
 
