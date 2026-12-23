@@ -41,8 +41,14 @@ After this script runs, `window.__NF_REGISTRY__` is a frozen `NFEventRegistry` i
 If you bundle your own orchestrator script (calling `initFederation` directly), `init-registry.mjs` is the wrong shape — you don't load random `unpkg` scripts in a bundled host. Instantiate the registry from the `/registry` subpath and assign it to `window` yourself, *before* `initFederation` resolves:
 
 ```ts
-import { createRegistry } from '@softarc/native-federation-orchestrator/registry';
+import { createRegistry, type NFEventRegistry } from '@softarc/native-federation-orchestrator/registry';
 import { initFederation } from '@softarc/native-federation-orchestrator';
+
+declare global {
+  interface Window {
+    __NF_REGISTRY__: NFEventRegistry;
+  }
+}
 
 // Same options as init-registry.mjs accepts via data-* attributes.
 // removePercentage is a fraction here (0.5), not a percent (50).

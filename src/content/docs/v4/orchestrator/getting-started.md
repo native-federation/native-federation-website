@@ -144,35 +144,25 @@ npm install @softarc/native-federation-orchestrator es-module-shims
 // src/orchestrator.ts
 import 'es-module-shims';
 import { initFederation } from '@softarc/native-federation-orchestrator';
-import {
-  consoleLogger,
-  sessionStorageEntry,
-  useShimImportMap,
-} from '@softarc/native-federation-orchestrator/options';
+import { consoleLogger, useShimImportMap } from '@softarc/native-federation-orchestrator/options';
 
-(async () => {
-  const manifest = {
-    'team/button': 'http://localhost:3000/remoteEntry.json',
-    'team/header': 'http://localhost:4000/remoteEntry.json',
-  };
+const manifest = {
+  'team/button': 'http://localhost:3000/remoteEntry.json',
+  'team/header': 'http://localhost:4000/remoteEntry.json',
+};
 
-  try {
-    const { loadRemoteModule } = await initFederation(manifest, {
-      logLevel: 'error',
-      logger: consoleLogger,
-      storage: sessionStorageEntry,
-      ...useShimImportMap({ shimMode: true }),
-    });
+const { loadRemoteModule } = await initFederation(manifest, {
+  ...useShimImportMap({ shimMode: true }),
+  logger: consoleLogger,
+  logLevel: 'warn', // a remote that cannot be reached is skipped with a warning
+});
 
-    await Promise.all([
-      loadRemoteModule('team/button', './Button'),
-      loadRemoteModule('team/header', './Header'),
-    ]);
-  } catch (error) {
-    console.error('Failed to initialize micro frontends:', error);
-    // application-specific fallback
-  }
-})();
+// Not awaited together: one remote that fails must not hold back the others.
+const load = (remote: string, module: string) =>
+  loadRemoteModule(remote, module).catch(error => console.error(`${remote} is unavailable`, error));
+
+load('team/button', './Button');
+load('team/header', './Header');
 ```
 
 `initFederation` accepts either an inline manifest object or a URL string that points to a remote manifest file; both forms return a promise that resolves with the loader API (see [Loading remote modules](#load-remote-module)).
@@ -185,18 +175,17 @@ import {
   <head>
     <title>Application</title>
     <script type="esms-options">{ "shimMode": true }</script>
-    <script async src="https://ga.jspm.io/npm:es-module-shims@2.6.0/dist/es-module-shims.js"></script>
   </head>
   <body>
     <my-header></my-header>
     <my-button>Click me</my-button>
 
-    <script type="module-shim" src="./orchestrator.js"></script>
+    <script type="module" src="./orchestrator.js"></script>
   </body>
 </html>
 ```
 
-`type="module-shim"` tells es-module-shims to execute the script under its own loader — which is what enables the orchestrator to inject new import maps after the page loaded. On evergreen browsers you can also use `type="module"` when you don't need dynamic init.
+The bundle contains es-module-shims, so don't load it from a CDN as well. The `esms-options` tag must come before the script: in shim mode, es-module-shims loads the remotes, which lets the orchestrator add import maps after the page has loaded.
 
 ### Bundling the orchestrator
 
@@ -210,7 +199,7 @@ await esbuild.build({
   entryPoints: ['src/orchestrator.ts'],
   bundle: true,
   format: 'esm',
-  outfile: 'dist/orchestrator.min.js',
+  outfile: 'dist/orchestrator.js',
   minify: true,
   platform: 'browser',
   target: 'es2022',
@@ -376,12 +365,15 @@ In this form the host participates in federation but doesn't win version fights 
 
 ## Framework integration
 
-The orchestrator only needs a browser and a script tag, so it drops into any framework. Below is the Angular flow; the same pattern works for Vue, Svelte and other SPA frameworks — initialize first, bootstrap second.
+The orchestrator only needs a browser and a script tag, so it drops into any framework. The pattern is always the same: initialize first, bootstrap second.
 
-### Angular host
+### Host with its own shared packages
+
+In Angular, use the [Angular adapter](../angular-adapter/runtime.md), which does this for you. Elsewhere, start with an entry that loads the rest of the host through the orchestrator:
 
 ```ts
 // src/main.ts
+import 'es-module-shims';
 import { initFederation } from '@softarc/native-federation-orchestrator';
 import { useShimImportMap } from '@softarc/native-federation-orchestrator/options';
 
@@ -406,28 +398,17 @@ initFederation(
 
 `loadRemoteModule` routes through the orchestrator's `loadModuleFn` — in shim mode, that's `importShim`, which actually sees the import map the orchestrator just committed. A raw `import('./bootstrap')` would bypass the shim loader and miss every shared external. The `'__NF-HOST__'` name is the default assigned to `hostRemoteEntry` (override it via `hostRemoteEntry.name`), and `./bootstrap` must be listed in the host's `federation.config.mjs` under `exposes`.
 
-```ts
-// src/bootstrap.ts
-import { bootstrapApplication } from '@angular/platform-browser';
-import { ApplicationConfig, InjectionToken, provideZoneChangeDetection } from '@angular/core';
-import { AppComponent } from './app/app.component';
-import { LoadRemoteModule } from '@softarc/native-federation-orchestrator';
+```tsx
+// src/bootstrap.tsx
+import { createRoot } from 'react-dom/client';
+import type { LoadRemoteModule } from '@softarc/native-federation-orchestrator';
+import { App } from './App';
 
-export const MODULE_LOADER = new InjectionToken<LoadRemoteModule>('MODULE_LOADER');
-
-const appConfig = (loader: LoadRemoteModule): ApplicationConfig => ({
-  providers: [
-    { provide: MODULE_LOADER, useValue: loader },
-    provideZoneChangeDetection({ eventCoalescing: true }),
-  ],
-});
-
-export const bootstrap = (loader: LoadRemoteModule) =>
-  bootstrapApplication(AppComponent, appConfig(loader))
-    .catch(err => console.error(err));
+export const bootstrap = (loadRemoteModule: LoadRemoteModule) =>
+  createRoot(document.getElementById('root')!).render(<App loadRemoteModule={loadRemoteModule} />);
 ```
 
-Injecting `MODULE_LOADER` keeps routing, guards and services framework-idiomatic while still backed by the orchestrator's import map.
+React is only the example here: start your own framework in `bootstrap`, and pass `loadRemoteModule` on through props, context or dependency injection.
 
 ## Next steps
 

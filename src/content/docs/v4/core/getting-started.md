@@ -66,7 +66,7 @@ See [Configuration](configuration.md) for every available option.
 
 ```js
 import * as esbuild from 'esbuild';
-import * as path from 'path';
+import * as path from 'node:path';
 import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
 import { federationBuilder } from '@softarc/native-federation';
 
@@ -76,10 +76,11 @@ const outputPath = `dist/${projectName}`;
 // 1. Initialize Native Federation
 const builder = await federationBuilder.init({
   options: {
-    workspaceRoot: path.join(__dirname, '..'),
+    workspaceRoot: path.join(import.meta.dirname, '..'),
     outputPath,
     tsConfig: 'tsconfig.json',
     federationConfig: `${projectName}/federation.config.js`,
+    entryPoints: [`${projectName}/main.ts`],
   },
   adapter: createEsBuildAdapter({ plugins: [] }),
 });

@@ -325,8 +325,7 @@ import {
 // { latestSharedExternal: false, skipInvalidExternalVersions: false, overrideCachedRemotes: 'never',     overrideCachedRemotesIfURLMatches: false, mergeManifests: true, enableDebugging: false }
 
 initFederation("http://example.org/manifest.json", {
-  strict: true,
-  profile: cachingProfile,
+  profile: defaultProfile,
 });
 ```
 
@@ -415,39 +414,6 @@ There are two ways to read the state:
 Each namespace carries its own `version`, because separate orchestrator bundles on one page can publish side by side. Publishing never fails `initFederation`: if the global can't be written, the descriptor is simply missing.
 
 A custom `StorageEntryCreator` (exported from `/options`, together with `StorageEntryHandler`) reports `'custom'` unless you tag it with a `type` property — e.g. `myStorage.type = 'localStorage'` when it wraps `localStorage` with the same key layout. The published object is typed as `NFOrchestratorGlobal`, exported from `@softarc/native-federation-orchestrator/options`.
-
-## Putting it together
-
-```ts
-import { initFederation } from "@softarc/native-federation-orchestrator";
-import {
-  consoleLogger,
-  sessionStorageEntry,
-  useShimImportMap,
-  cachingProfile,
-} from "@softarc/native-federation-orchestrator/options";
-
-const { loadRemoteModule } = await initFederation(manifest, {
-  // Host
-  hostRemoteEntry: { url: "./host-remoteEntry.json", cacheTag: "2025-04-22" },
-
-  // Import map
-  ...useShimImportMap({ shimMode: true }),
-
-  // Logging
-  logLevel: "warn",
-  logger: consoleLogger,
-
-  // Modes
-  strict: { strictRemoteEntry: true, strictExternalCompatibility: true },
-  profile: cachingProfile,
-
-  // Storage
-  storage: sessionStorageEntry,
-  storageNamespace: "__NATIVE_FEDERATION__",
-  clearStorage: false,
-});
-```
 
 ## See also
 

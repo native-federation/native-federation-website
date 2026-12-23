@@ -11,35 +11,7 @@ The `federationBuilder` object is the entry point for the core build. It wraps t
 3. **`builder.build(opts?)`** — bundle every shared external (once, with caching), every shared mapped path, and every exposed module, then write `remoteEntry.json` and the import map. When called again on the same builder it performs an incremental rebuild.
 4. **`builder.close()`** — dispose the underlying adapter (closes contexts, stops watchers, flushes caches).
 
-## Minimal Example
-
-```js
-import * as esbuild from 'esbuild';
-import * as path from 'path';
-import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
-import { federationBuilder } from '@softarc/native-federation';
-
-const builder = await federationBuilder.init({
-  options: {
-    workspaceRoot: path.join(__dirname, '..'),
-    outputPath: 'dist/shell',
-    tsConfig: 'tsconfig.json',
-    federationConfig: 'shell/federation.config.js',
-  },
-  adapter: createEsBuildAdapter({ plugins: [] }),
-});
-
-await esbuild.build({
-  entryPoints: ['shell/main.ts'],
-  outdir: 'dist/shell',
-  bundle: true,
-  format: 'esm',
-  external: builder.externals,
-});
-
-await builder.build();
-await builder.close();
-```
+For a complete script, see [Getting Started](getting-started.md#3-augment-your-build-script).
 
 ## The `FederationOptions` Object
 

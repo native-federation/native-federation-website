@@ -211,7 +211,7 @@ export const routes: Routes = [
   {
     path: 'flights',
     loadComponent: () =>
-      loadRemoteModule('mfe1', './Component').then((m) => m.AppComponent),
+      loadRemoteModule('mfe1', './Component').then((m) => m.App),
   },
   {
     path: '**',
