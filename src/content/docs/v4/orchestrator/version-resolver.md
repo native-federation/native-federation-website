@@ -501,8 +501,6 @@ Picks the version that causes the fewest extra downloads within the scope. The c
 // Picks 18.2.0.
 ```
 
-A single strict remote on an old major can move non-strict remotes to that major, without a message. To prevent that, let the host ship the package or set [`latestSharedExternal`](configuration.md#profile).
-
 Ties break toward the version a warm page already shares (keeping it saves a download), then toward the candidate that leaves the fewest entrypoints [uncovered](#entrypoint-coverage-and-tearing), and then toward the newest tag. So a newer non-strict version that an added remote ships is adopted on the next cold init — after `clearStorage`, an orchestrator upgrade or, with `sessionStorage`, in a new tab.
 
 > **A large group can outvote a newer version.** Many remotes pinned to an older tag can win over a few on a newer one, since that is what "fewest extra downloads" asks for. Use the [host version](#1-host-version-override) or `latestSharedExternal` when the newest version must win.
