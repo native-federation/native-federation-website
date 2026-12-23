@@ -57,7 +57,7 @@ shareAngularLocales(keys: string[], opts?: {
 - **`keys`** — locale codes to share. Anything available under `@angular/common/locales`.
 - **`opts.config`** — overrides the per-entry shared config. Defaults to `{ singleton: true, strictVersion: true, requiredVersion: 'auto' }`.
 - **`opts.legacy`** — use the old `.mjs` filenames instead of `.js`. Only relevant for older `@angular/common` versions.
-- **`opts.pool`**, **`opts.build`** — _Since 22.2.5._ Win over the same fields in `config`. Match how `@angular/common` is shared, or the locales end up in a second bundle and a second `@angular/common` record. See [Angular Config → shareAngularLocales](configuration.md#shareangularlocales--locale-handling).
+- **`opts.pool`**, **`opts.build`** — Win over the same fields in `config`. Match how `@angular/common` is shared, or the locales end up in a second bundle and a second `@angular/common` record. See [Angular Config → shareAngularLocales](configuration.md#shareangularlocales--locale-handling).
 
 ## Automatic Shell Reloading
 

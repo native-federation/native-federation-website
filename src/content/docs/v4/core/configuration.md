@@ -39,7 +39,7 @@ export default withNativeFederation({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | `''` | The remote's name. Used as the key in the host manifest and in the generated `remoteEntry.json`. |
-| `version` | `'auto' \| string` | — | The app's own version, written to `remoteEntry.json`. See [version](#version). _Added in 4.14.0._ |
+| `version` | `'auto' \| string` | — | The app's own version, written to `remoteEntry.json`. See [version](#version). |
 | `exposes` | `Record<string, string \| { file, element? }>` | `{}` | Map of public keys (e.g. `'./component'`) to file paths. Every entry becomes a module a host can load via `loadRemoteModule`. A value can be a path string or an object with an explicit `file` and an optional `element` tag name. |
 | `shared` | `SharedExternalsConfig` | *all deps* | Packages to share between host and remotes. If omitted, the core shares every dependency found in `package.json` with sensible defaults. See [Sharing Dependencies](sharing.md). |
 | `sharedMappings` | `Array<string \| [string[], ExternalConfig]>` | all `tsconfig` paths | Paths mapped in your `tsconfig` that should be treated as shared (monorepo-internal libraries). Entries are matched as **patterns**, and each can carry its own `ExternalConfig`. |
@@ -60,7 +60,7 @@ Use npm-style names: `'mfe1'`, `'@org/mfe1'`, or `'team/mfe1'`. Stick to one rem
 
 ## version
 
-_Added in 4.14.0._ The version of the app itself, written as a top-level `version` field in `remoteEntry.json`, right after `name`. Pass a string, or `'auto'` to read the `version` from the project's `package.json` (the same file `requiredVersion: 'auto'` reads):
+The version of the app itself, written as a top-level `version` field in `remoteEntry.json`, right after `name`. Pass a string, or `'auto'` to read the `version` from the project's `package.json` (the same file `requiredVersion: 'auto'` reads):
 
 ```js
 export default withNativeFederation({
@@ -74,7 +74,7 @@ export default withNativeFederation({
 { "$version": "v4", "name": "mfe1", "version": "1.4.0", "exposes": [ ... ], "shared": [ ... ] }
 ```
 
-Orchestrator 4.12.0 and later keep it per remote, so a page can [show which versions it runs](../orchestrator/architecture.md#remote-information-cache).
+The orchestrator keeps it per remote, so a page can [show which versions it runs](../orchestrator/architecture.md#remote-information-cache).
 
 Leave it out and the field is omitted. With `'auto'` and no `version` in `package.json`, the build warns and omits the field. Don't confuse it with `$version`, which marks the format of `remoteEntry.json` itself.
 
@@ -191,7 +191,7 @@ Notes:
 - A `paths` target may be a file, a folder (its index file is the entry point) or a file without its extension (`./libs/ui/index`), which is resolved like a module import.
 - Without one, mapped paths come from the workspace root tsconfig — `tsconfig.base.json` if present, otherwise `tsconfig.json`.
 - A remote without any tsconfig builds with no shared mappings. The unused-dependency scan still needs a tsconfig, so such a remote that shares packages also sets [`ignoreUnusedDeps: false`](#feature-flags).
-- A library that is both a `shared` package and a shared mapping is published once, as the mapping. The build drops it from `shared` and warns; remove it from `shared` (`fromPackageJson(...).skip([...])`) to silence the warning. Only the exact name counts. _Since 4.14.0._
+- A library that is both a `shared` package and a shared mapping is published once, as the mapping. The build drops it from `shared` and warns; remove it from `shared` (`fromPackageJson(...).skip([...])`) to silence the warning. Only the exact name counts.
 - Name mappings like npm packages: `package` or `@company/package`, lowercase. A published mapping with another name warns once per package, unless a [package declaration](#declaring-mapping-packages) covers it. Subpaths and wildcards (`@company/package/*`) are fine, but they belong to the package their name implies: `build: 'package'`, pruning and `denseExternals` group them under it. To draw the package boundaries yourself, [declare the packages](#declaring-mapping-packages).
 
 ### Per-mapping configuration
@@ -221,7 +221,7 @@ A mapping config takes no `platform` or `packageInfo`: a mapped path has nothing
 
 ### Mapping bundles
 
-Since v4.7, shared mappings and exposed modules are built in separate bundler passes. A chunk the bundler factored out of both would be reached through two import trails — the mapping may be served by another remote, the exposed module never is — and evaluated twice.
+Shared mappings and exposed modules are built in separate bundler passes. A chunk the bundler factored out of both would be reached through two import trails — the mapping may be served by another remote, the exposed module never is — and evaluated twice.
 
 By default every mapping goes into one bundle, `mapping-bundle`. A mapping can ask for its own with `build`, the same way a [shared external](#build-modes-on-a-shared-entry) does:
 

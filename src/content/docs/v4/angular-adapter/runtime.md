@@ -56,7 +56,7 @@ initFederation(
 ): Promise<NativeFederationResult>
 ```
 
-> **Note:** _Since 22.1.3_ that parameter is the **orchestrator's** `FederationManifest` — `Record<string, string | { url, integrity? }>` — re-exported from `@angular-architects/native-federation` so you can name it in your own code. Earlier versions resolved the name to the core's build-time manifest type, which carries an extra `main` field that `initFederation` reads nothing from, and which pulled the build entry's type graph into every consumer compilation.
+> **Note:** That parameter is the **orchestrator's** `FederationManifest` — `Record<string, string | { url, integrity? }>` — re-exported from `@angular-architects/native-federation` so you can name it in your own code.
 
 - **Host (dynamic).** Pass the manifest URL: `initFederation('federation.manifest.json')`.
 - **Host (static).** Pass the remote map inline: `initFederation({ mfe1: 'http://localhost:4201/remoteEntry.json' })`.
@@ -71,7 +71,7 @@ The second argument is `NgNFOptions` — the orchestrator's full [`NFOptions`](.
 | Option     | Type      | Default | Description                                                                                                                                                                                   |
 | ---------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shimMode` | `boolean` | `true`  | Selects `useShimImportMap({ shimMode: true })` or, when `false`, `useDefaultImportMap()` for native import maps. Must match the builder's [`esmsInitOptions`](builder.md#native-import-maps). |
-| `cacheTag` | `string`  | —       | Appended as `?cacheTag=<value>` to every `remoteEntry.json` request, the host's included. An explicit [`profile.cacheTag`](../orchestrator/configuration.md#profile) wins for the remotes, an explicit `hostRemoteEntry.cacheTag` for the host. Orchestrator 4.12.0 and later URL-encode the value and also tag remotes added with `initRemoteEntry`; on older versions, use a URL-safe value. _Changed in 22.3.2:_ no longer deprecated, and applies to every remote instead of only the host. |
+| `cacheTag` | `string`  | —       | Appended as `?cacheTag=<value>` to every `remoteEntry.json` request, the host's included. An explicit [`profile.cacheTag`](../orchestrator/configuration.md#profile) wins for the remotes, an explicit `hostRemoteEntry.cacheTag` for the host. Also applies to remotes added with `initRemoteEntry`. The value is URL-encoded. |
 
 Everything else is handed straight to the orchestrator and overrides the adapter's defaults, so options like `logLevel`, `sse`, `logger`, `storage` and `hostRemoteEntry` are set exactly as they are documented for the orchestrator:
 
@@ -83,9 +83,7 @@ initFederation("federation.manifest.json", {
 });
 ```
 
-To tag only the host's own entry, as `cacheTag` did before 22.3.2 — for example when remotes sit behind signed URLs or a CDN that rejects unknown query parameters — pass it on `hostRemoteEntry` instead: `hostRemoteEntry: { url: "./remoteEntry.json", cacheTag: BUILD_HASH }`. Or keep `cacheTag` and opt the remotes out with `profile: { cacheTag: "" }`.
-
-> **Note:** Older adapter releases took a narrow, adapter-only options type with a `logging` key. It is now called `logLevel`, like everywhere else in the orchestrator, and it is no longer forced to `'debug'` — leave it out and the orchestrator's own default applies.
+To tag only the host's own entry — for example when remotes sit behind signed URLs or a CDN that rejects unknown query parameters — pass it on `hostRemoteEntry` instead: `hostRemoteEntry: { url: "./remoteEntry.json", cacheTag: BUILD_HASH }`. Or keep `cacheTag` and opt the remotes out with `profile: { cacheTag: "" }`.
 
 The resolved `NativeFederationResult` carries the `loadRemoteModule` you should use (see below). The `init` schematic emits the right call against this wrapper for the project type you chose. See [Schematics → init](schematics.md#init--ng-add).
 

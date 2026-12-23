@@ -2,7 +2,7 @@
 
 > The federationBuilder lifecycle — init, build and close — plus watch-mode rebuilds, caching and build notifications.
 
-The `federationBuilder` object is the entry point for the core build. It wraps the underlying steps (normalize config, compute externals, bundle shared and exposed modules, write artifacts) behind `federationBuilder.init()`, which resolves to a builder with two methods: `build` and `close`. _Changed in 4.14.0:_ `init()` used to resolve to nothing; calling `federationBuilder.build()`, `federationBuilder.close()` and its accessors directly still works but is deprecated.
+The `federationBuilder` object is the entry point for the core build. It wraps the underlying steps (normalize config, compute externals, bundle shared and exposed modules, write artifacts) behind `federationBuilder.init()`, which resolves to a builder with two methods: `build` and `close`. **Deprecated:** calling `federationBuilder.build()`, `federationBuilder.close()` and its accessors directly; use the builder `init()` resolves to.
 
 ## Lifecycle Overview
 

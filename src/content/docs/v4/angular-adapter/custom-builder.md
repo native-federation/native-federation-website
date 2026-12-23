@@ -32,7 +32,7 @@ async function* customBuilder(options, context) {
 export default createBuilder((options, context) => exitAfterRun(customBuilder(options, context)));
 ```
 
-`exitAfterRun` ends the Node process once the run is over, with exit code 0 or 1 from the last result. _Changed in 22.3.3:_ `runBuilder` no longer does this itself. Without the wrapper, `ng build` can hang after a failed federation build or translation, because Angular's Sass compiler keeps running. Wrap your whole builder, not only the `runBuilder` call, so steps you run afterwards can finish. On older versions, leave `exitAfterRun` out.
+`exitAfterRun` ends the Node process once the run is over, with exit code 0 or 1 from the last result. `runBuilder` doesn't do this itself. Without the wrapper, `ng build` can hang after a failed federation build or translation, because Angular's Sass compiler keeps running. Wrap your whole builder, not only the `runBuilder` call, so steps you run afterwards can finish.
 
 The `plugins` array is appended to the adapter's own externals plugin, so the order is: externals plugin first, then yours. Plugins receive the standard esbuild `PluginBuild` interface and run for both the federation build (shared bundles, exposed modules) and the Angular build path.
 

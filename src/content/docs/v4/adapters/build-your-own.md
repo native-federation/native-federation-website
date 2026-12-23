@@ -57,7 +57,7 @@ During a full build the core will call your adapter for up to five families of p
 - `browser-shared` / `node-shared` — every `build: 'default'` external for that platform bundled in one pass. Called as a matched `setup` → `build` → `dispose` triple.
 - `browser-<pkg>` / `node-<pkg>` — externals declared with `build: 'separate'` or `build: 'package'`, one phase per package group, again as a matched triple.
 - `browser-pool-<label>` / `node-pool-<label>` (`<platform>-pool-<scope>-<label>` with a share scope) — every external with `build: 'pool'` and that `pool` label, in one pass with several entries, like the combined bundle.
-- `mapping-bundle` / `mapping-<name>` — the shared `tsconfig` paths. Since v4.7 they build apart from the exposed modules: every mapping goes into `mapping-bundle` unless it sets `build: 'separate'` or `build: 'package'`, which gives it a `mapping-<name>` phase of its own.
+- `mapping-bundle` / `mapping-<name>` — the shared `tsconfig` paths. They build apart from the exposed modules: every mapping goes into `mapping-bundle` unless it sets `build: 'separate'` or `build: 'package'`, which gives it a `mapping-<name>` phase of its own.
 - `mapping-or-exposed` — every `exposes` entry.
 
 The source-code phases (the last two families) are special: the core keeps their contexts alive across incremental rebuilds. `setup` is called once per phase, then `build` is called again (with `modifiedFiles` populated) for every subsequent rebuild, and `dispose` is only called when the whole federation builder shuts down. Key your bundler contexts on `name` rather than on the literal `mapping-or-exposed`: a phase is skipped when it has no entry points, and the set of mapping phases follows the config.
