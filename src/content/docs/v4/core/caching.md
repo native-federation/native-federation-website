@@ -225,6 +225,4 @@ The `Checksum of <bundle> matched, Skipped artifact bundling` line is the signal
 
 ## See also
 
-- [Build Process](build-process.md) — where caching fits in the `federationBuilder` lifecycle.
-- [Build Artifacts](artifacts.md) — the shape of the files the cache produces.
 - [Build modes](configuration.md#build-modes-on-a-shared-entry) — how `build: 'default' | 'separate' | 'package' | 'pool'` decides which cache bundle a package lands in.

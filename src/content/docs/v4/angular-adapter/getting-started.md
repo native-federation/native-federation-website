@@ -136,8 +136,6 @@ ng build shell --configuration production
 
 Each project's output (`dist/<project>/browser/`) contains a `remoteEntry.json` alongside the Angular bundle. Deploy the whole folder as a static site; the host's manifest only needs to point at the matching `remoteEntry.json` URL.
 
-> **Note:** The shape of `remoteEntry.json`, the import map and the artifact cache are all produced by the core. See [Build Artifacts](../core/artifacts.md) for the full layout.
-
 ## Next Steps
 
 - [Builder](builder.md) — every option in the `angular.json` targets the schematic created.

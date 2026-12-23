@@ -4,7 +4,7 @@
 
 This page walks through three ways to wire the orchestrator into a host — the drop-in **quickstart** bundle for plain HTML pages, the **event registry** for race-free module loading, and a fully custom **orchestrator script** you bundle yourself for production.
 
-> **Note:** The orchestrator is a _host-side_ library. Your remotes are still built the usual way ([core](../core/getting-started.md), [Angular adapter](../angular-adapter/index.md), [esbuild adapter](../adapters/esbuild/index.md), …) and just need to publish a standard `remoteEntry.json`.
+> **Note:** The orchestrator is a _host-side_ library. Your remotes are still built the usual way ([Angular adapter](../angular-adapter/index.md), [esbuild adapter](../adapters/esbuild/index.md), …) and just need to publish a standard `remoteEntry.json`.
 
 ## Prerequisites
 

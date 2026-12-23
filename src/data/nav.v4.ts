@@ -45,23 +45,14 @@ export const navV4: NavSection[] = [
 	{
 		section: 'Core',
 		items: [
-			{ label: 'Overview', id: 'core' },
-			{ label: 'Getting Started', id: 'core/getting-started' },
 			{ label: 'federation.config.mjs', id: 'core/configuration' },
 			{ label: 'Sharing Dependencies', id: 'core/sharing' },
-			{ label: 'Build Process', id: 'core/build-process' },
 			{ label: 'Caching', id: 'core/caching' },
-			{ label: 'Build Adapters', id: 'core/build-adapters' },
-			{ label: 'Build Artifacts', id: 'core/artifacts' },
-			{ label: 'API Reference', id: 'core/api-reference' },
 		],
 	},
 	{
 		section: 'Adapters',
-		items: [
-			{ label: 'Overview', id: 'adapters' },
-			{ label: 'Build Your Own', id: 'adapters/build-your-own' },
-		],
+		items: [{ label: 'Overview', id: 'adapters' }],
 	},
 	{
 		section: 'esbuild Adapter',
@@ -100,6 +91,18 @@ export const navV4: NavSection[] = [
 	{
 		section: 'DevTools',
 		items: [{ label: 'Browser Extension', id: 'devtools' }],
+	},
+	{
+		section: 'Contributors',
+		items: [
+			{ label: 'Core Overview', id: 'core' },
+			{ label: 'Core Getting Started', id: 'core/getting-started' },
+			{ label: 'Build Process', id: 'core/build-process' },
+			{ label: 'Build Artifacts', id: 'core/artifacts' },
+			{ label: 'Build Adapters', id: 'core/build-adapters' },
+			{ label: 'Build Your Own Adapter', id: 'adapters/build-your-own' },
+			{ label: 'Core API Reference', id: 'core/api-reference' },
+		],
 	},
 	{
 		section: 'Reference',
