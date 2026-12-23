@@ -25,7 +25,7 @@ On **v4** the Orchestrator runs server-side too, so remote modules **execute dur
 
 ## In this section
 
-- [Getting Started](getting-started.md) — the quickstart bundle, race-free loading, and writing your own orchestrator script.
+- [Getting Started](getting-started.md) — the quickstart bundle, the event registry, and writing your own orchestrator script.
 - [Architecture](architecture.md) — the manifest, `remoteEntry.json`, the internal caches, and how the final import map is built.
 - [Configuration](configuration.md) — the full `initFederation` options reference: host entry, import-map implementation, logging, modes and storage.
 - [Version Resolver](version-resolver.md) — how shared dependencies are resolved across scopes, the `shareScope` mechanism, the strict scope, and dynamic init.

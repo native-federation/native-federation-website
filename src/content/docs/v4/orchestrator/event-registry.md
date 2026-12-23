@@ -8,7 +8,7 @@ The orchestrator ships a small event bus that lives on `window.__NF_REGISTRY__`.
 2. **Robust cross-MFE communication.** Micro frontends can publish and subscribe to typed streams without holding direct references to each other.
 
 > **Opt-in feature — it does not exist until you load it.**
-> `window.__NF_REGISTRY__` is **only** created when the registry has been initialized. For a quickstart host that means adding the `init-registry.mjs` script (see [Installation](#installation) below) before any consumer code runs. For a custom orchestrator host it means calling `createRegistry({ ... })` from `@softarc/native-federation-orchestrator/registry` and assigning the result to `window.__NF_REGISTRY__` yourself. The quickstart always fires the `mfe-loader-available` window event too, so it logs nothing when the registry is missing. Then consumer code that calls `window.__NF_REGISTRY__.onReady(...)` will throw `Cannot read properties of undefined`. Guard with `window.__NF_REGISTRY__?.onReady(...)` if both wirings must work side by side.
+> `window.__NF_REGISTRY__` is **only** created when the registry has been initialized. For a quickstart host that means adding the `init-registry.mjs` script (see [Installation](#installation) below) before any consumer code runs. For a custom orchestrator host it means calling `createRegistry({ ... })` from `@softarc/native-federation-orchestrator/registry` and assigning the result to `window.__NF_REGISTRY__` yourself. If you skip both, the quickstart silently falls back to the legacy `mfe-loader-available` custom event and consumer code that calls `window.__NF_REGISTRY__.onReady(...)` will throw `Cannot read properties of undefined`.
 
 The registry distinguishes two concepts:
 
@@ -60,6 +60,8 @@ initFederation(manifest, options).then(loaders => {
   window.__NF_REGISTRY__.register('orch.init-ready', { ...loaders });
 });
 ```
+
+> **If neither option runs, the registry doesn't exist.** `window.__NF_REGISTRY__` is `undefined` and the orchestrator silently falls back to the legacy `mfe-loader-available` `CustomEvent`. Consumer code that calls `window.__NF_REGISTRY__.onReady(...)` will throw — guard with `window.__NF_REGISTRY__?.onReady(...)` if both wirings must work side by side.
 
 ## Configuration
 
@@ -182,7 +184,7 @@ With a `type`, drops the stream's history, listeners, registered resource, and p
 
 ## What the orchestrator publishes
 
-When the orchestrator's quickstart bundle finishes initializing, it calls `register('orch.init-ready', { … })` with the entire `NativeFederationResult` payload — `loadRemoteModule`, `load`, `preloadRemoteModule`, `as`, `config`, `adapters`, `initRemoteEntry`. Subscribers can destructure whichever pieces they need:
+When the orchestrator's quickstart bundle finishes initializing, it calls `register('orch.init-ready', { … })` with the entire `NativeFederationResult` payload — `loadRemoteModule`, `load`, `as`, `config`, `adapters`, `initRemoteEntry`. Subscribers can destructure whichever pieces they need:
 
 ```js
 __NF_REGISTRY__.onReady('orch.init-ready', ({ loadRemoteModule, initRemoteEntry }) => {
@@ -190,10 +192,52 @@ __NF_REGISTRY__.onReady('orch.init-ready', ({ loadRemoteModule, initRemoteEntry 
 });
 ```
 
-A custom orchestrator script that calls `initFederation` itself registers the payload itself, as in [Option B](#option-b--custom-orchestrator-hosts-create-it-yourself).
+For a fully custom orchestrator script (you call `initFederation` yourself), wire the registry the same way the quickstart does:
+
+```js
+import { initFederation } from '@softarc/native-federation-orchestrator';
+
+initFederation(manifest, options).then(loaders => {
+  window.__NF_REGISTRY__?.register('orch.init-ready', { ...loaders });
+});
+```
+
+## Patterns
+
+### State channel (BehaviorSubject-style)
+
+```js
+// Producer
+__NF_REGISTRY__.update('cart.itemCount', n => (n ?? 0) + 1);
+
+// Consumer — gets the current count on subscribe + every change after
+__NF_REGISTRY__.on('cart.itemCount', ({ data }) => {
+  document.querySelector('#cart-badge').textContent = data;
+});
+```
+
+### Event log (multiple subscribers, no backfill)
+
+```js
+// Producer
+__NF_REGISTRY__.emit('analytics.click', { id: 'cta-1' });
+
+// Consumer — only sees events after subscribe
+__NF_REGISTRY__.on('analytics.click', ({ data }) => track(data), { replay: 0 });
+```
+
+### Late-joining diagnostic (bounded backfill)
+
+```js
+__NF_REGISTRY__.on(
+  'app.diagnostics',
+  ({ data, timestamp }) => debugPanel.append({ ...data, at: timestamp }),
+  { replay: 50 }
+);
+```
 
 ## See also
 
 - [The orchestrator event-registry docs](https://github.com/native-federation/orchestrator/blob/main/docs/event-registry.md) — the upstream version of this page.
-- [Getting Started — Avoiding race conditions](getting-started.md#race-conditions) — the same with the bus.
+- [Getting Started — Avoiding race conditions](getting-started.md#2-avoiding-race-conditions--the-event-registry) — how the registry plugs into the HTML quickstart.
 - [Configuration](configuration.md) — every option on `initFederation`.

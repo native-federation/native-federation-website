@@ -2,7 +2,7 @@
 
 > Integrate the @softarc/native-federation-orchestrator into any HTML page — from the drop-in quickstart bundle to a fully customized orchestrator script.
 
-This page walks through three ways to wire the orchestrator into a host — the drop-in **quickstart** bundle for plain HTML pages, the **communication bus** for race-free module loading, and a fully custom **orchestrator script** you bundle yourself for production.
+This page walks through three ways to wire the orchestrator into a host — the drop-in **quickstart** bundle for plain HTML pages, the **event registry** for race-free module loading, and a fully custom **orchestrator script** you bundle yourself for production.
 
 > **Note:** The orchestrator is a _host-side_ library. Your remotes are still built the usual way ([Angular adapter](../angular-adapter/index.md), [esbuild adapter](../adapters/esbuild/index.md), …) and just need to publish a standard `remoteEntry.json`.
 
@@ -65,33 +65,50 @@ The simplest integration uses the pre-built `quickstart.mjs` runtime and a decla
 
 Remotes typically register [custom elements](https://developer.mozilla.org/en-US/docs/Web/API/Web_components) when their module executes. The elements in your HTML stay empty until the corresponding module loads — which happens inside `loadRemoteModule`.
 
-<a id="race-conditions"></a>
+## 2. Avoiding race conditions — the event registry
 
-## 2. Avoiding race conditions
-
-Native DOM events are fire-and-forget: a listener attached after the event fires never hears it. For hosts that add listeners late (framework bootstrap, async imports, user navigation), load the [Communication](../communication/index.md) bus first. The quickstart also announces `orch.init-ready` on it, and the bus keeps that value, so a late listener still gets it:
+Native DOM events are fire-and-forget: a listener attached after the event fires never hears it. For hosts that add listeners late (framework bootstrap, async imports, user navigation) the orchestrator ships a small **event registry** that replays the ready event and resolves promises retroactively.
 
 ```html
-<!-- 1. Install the bus BEFORE the orchestrator -->
-<script src="https://unpkg.com/@softarc/native-federation-communication@4.0.0/install.js"></script>
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>My Application</title>
 
-<!-- 2. The mfe-manifest script, as above -->
+    <!-- 1. Init the registry BEFORE any consumers -->
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.12.0/init-registry.mjs"></script>
 
-<!-- 3. Consumers can listen whenever — even after ready -->
-<script>
-  __NF_BUS__.on('orch.init-ready', ({ loadRemoteModule }) => {
-    loadRemoteModule('team/mfe1', './Button');
-    loadRemoteModule('team/mfe2', './Header');
-  });
-</script>
+    <!-- 2. Manifest -->
+    <script type="application/json" id="mfe-manifest">
+      {
+        "team/mfe1": "http://localhost:3000/remoteEntry.json",
+        "team/mfe2": "http://localhost:4000/remoteEntry.json"
+      }
+    </script>
 
-<!-- 4. The orchestrator -->
-<script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.12.0/quickstart.mjs"></script>
+    <!-- 3. Consumer can register whenever — even after ready -->
+    <script>
+      window.__NF_REGISTRY__.onReady('orch.init-ready', ({ loadRemoteModule }) => {
+        loadRemoteModule('team/mfe1', './Button');
+        loadRemoteModule('team/mfe2', './Header');
+      });
+    </script>
+
+    <!-- 4. The orchestrator -->
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.12.0/quickstart.mjs"></script>
+  </head>
+  <body>
+    <my-header></my-header>
+    <my-button>Click me</my-button>
+  </body>
+</html>
 ```
 
-The value is the whole [init result](#load-remote-module). Without `install.js`, `__NF_BUS__` is undefined and the listener script throws. See [Communication — With a script tag](../communication/getting-started.md#with-a-script-tag) for the `integrity` hash.
+> **Note:** The registry is also a clean channel for remote-to-remote communication after initialization — any module can `emit` and any other can `onReady`. See the [Event Registry](event-registry.md) reference for the full API.
 
-> **Deprecated:** the event registry (`init-registry.mjs`, `window.__NF_REGISTRY__`). Use the bus instead; see [Migrating from the Registry](../communication/migrating-from-registry.md). The registry's own reference is on [Event Registry](event-registry.md).
+> [!WARNING] **The event registry is deprecated** and removed in v5. For communication between micro frontends, use the [Communication](../communication/index.md) bus instead. From orchestrator 4.10.1 on, the quickstart also announces `orch.init-ready` on that bus — see [Migrating from the Registry](../communication/migrating-from-registry.md).
+
+> **Important:** `window.__NF_REGISTRY__` only exists after `init-registry.mjs` runs (or after you call `createRegistry` yourself in a custom orchestrator setup). If the script tag is missing, the orchestrator quietly falls back to the legacy `mfe-loader-available` `CustomEvent` and any consumer that calls `__NF_REGISTRY__.onReady(...)` will throw. See [Event Registry — Installation](event-registry.md#installation).
 
 ## <a id="custom-implementation"></a> 3. Custom orchestrator — production builds
 
