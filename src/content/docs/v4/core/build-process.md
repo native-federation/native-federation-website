@@ -11,35 +11,7 @@ The `federationBuilder` object is the entry point for the core build. It wraps t
 3. **`builder.build(opts?)`** — bundle every shared external (once, with caching), every shared mapped path, and every exposed module, then write `remoteEntry.json` and the import map. When called again on the same builder it performs an incremental rebuild.
 4. **`builder.close()`** — dispose the underlying adapter (closes contexts, stops watchers, flushes caches).
 
-## Minimal Example
-
-```js
-import * as esbuild from 'esbuild';
-import * as path from 'path';
-import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
-import { federationBuilder } from '@softarc/native-federation';
-
-const builder = await federationBuilder.init({
-  options: {
-    workspaceRoot: path.join(__dirname, '..'),
-    outputPath: 'dist/shell',
-    tsConfig: 'tsconfig.json',
-    federationConfig: 'shell/federation.config.js',
-  },
-  adapter: createEsBuildAdapter({ plugins: [] }),
-});
-
-await esbuild.build({
-  entryPoints: ['shell/main.ts'],
-  outdir: 'dist/shell',
-  bundle: true,
-  format: 'esm',
-  external: builder.externals,
-});
-
-await builder.build();
-await builder.close();
-```
+For a complete script, see [Getting Started](getting-started.md#3-augment-your-build-script).
 
 ## The `FederationOptions` Object
 
@@ -51,7 +23,7 @@ await builder.close();
 | `projectName` | `string` | no | Overrides the project name used for cache isolation. Defaults to the `name` field of the federation config. **Deprecated:** set `name` in the config instead. |
 | `tsConfig` | `string` | no | Path to `tsconfig.json`, relative to `workspaceRoot`. Shared mappings are read from its `paths`, following `extends`. |
 | `packageJson` | `string` | no | Override the `package.json` used by `fromPackageJson` / `shareAll` for dependency discovery. Relative to `workspaceRoot`. |
-| `entryPoints` | `string[]` | no | Additional entry points considered when `ignoreUnusedDeps` is enabled. Defaults to the values of `exposes`. |
+| `entryPoints` | `string[]` | no | Fallback for finding used dependencies when `ignoreUnusedDeps` is enabled. Ignored when the config has `exposes`. |
 | `dev` | `boolean` | no | Development mode — influences bundling and enables the build-notifications endpoint. |
 | `watch` | `boolean` | no | Hint to the adapter that it should set up watch mode. |
 | `watchLinkedDeps` | `boolean` | no | Poll-watch shared dependencies resolved through `npm link` so rebuilding the linked library live-reloads this app. Off by default — [see below](#watching-npm-linked-shared-dependencies). |

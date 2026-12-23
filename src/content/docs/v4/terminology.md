@@ -107,11 +107,11 @@ A `tsconfig.json` path mapping that Native Federation treats as a shared library
 
 ### Singleton
 
-A shared-dependency flag that says "only one instance of this package may ever be loaded at runtime". Required for libraries with internal state — Angular, React, `zone.js`, state stores. When two remotes disagree on the version of a singleton, the orchestrator picks one winner; without `singleton: true`, each remote is free to run its own copy.
+A shared-dependency flag that shares one copy between all remotes that accept its version. Required for libraries with internal state — Angular, React, `zone.js`, state stores. When two remotes disagree on the version of a singleton, the orchestrator picks one winner; without `singleton: true`, each remote is free to run its own copy.
 
 ### strictVersion
 
-A flag that turns a version mismatch from a warning into a runtime error. With `strictVersion: false` the orchestrator falls back to a compatible version; with `strictVersion: true` it throws. Use it when you'd rather fail fast than discover a subtle incompatibility in production.
+Decides what a remote does when the shared version is outside its range: load its own copy (`true`) or use the shared version anyway (`false`). See [Sharing](core/sharing.md).
 
 ### requiredVersion
 
@@ -123,7 +123,7 @@ A named bucket of shared dependencies. Two remotes share a package only if they 
 
 ### Version Mismatch
 
-What happens when two remotes declare different versions of the same shared dependency. The orchestrator resolves the conflict using semver and the flags above: it may fall back to a compatible version, pick the higher version (for singletons), or throw (`strictVersion`).
+What happens when two remotes declare different versions of the same shared dependency. The orchestrator resolves the conflict using semver and the flags above: it may fall back to a compatible version, pick the higher version (for singletons), or give a remote its own copy (`strictVersion`).
 
 ## Configuration
 

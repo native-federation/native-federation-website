@@ -117,7 +117,7 @@ Which specifiers make up a package follows the records the builds publish. A den
 
 Declared packages that import each other run from one build only when they share a [`pool`](pooling.md) label; without one, one of them can load twice. Code two packages share through a chunk runs once per build they are taken from, so keep state shared between packages in a mapping of its own.
 
-The host's build serves every package it ships. Otherwise the orchestrator picks the build that causes the fewest extra downloads, preferring one that ships every entrypoint the other remotes import. A [pooled](pooling.md) package takes its pool's elected build, and in the `strict` scope each version is served from one build of its own.
+The host's build serves every package it ships. Otherwise the orchestrator picks the build that causes the fewest extra downloads, preferring one that ships every entrypoint the other remotes import. When builds tie, the remote name decides, so raise the version when a library changes. If the chosen file can't be loaded, every remote using it fails; there is no fallback to another copy. A [pooled](pooling.md) package takes its pool's elected build, and in the `strict` scope each version is served from one build of its own.
 
 A served file binds its bare imports through the scope of the build that serves it, whoever imports it. When that build scopes one of those imports, a consumer of the file can bind the serving build's copy rather than the one it runs itself.
 
@@ -500,6 +500,8 @@ Picks the version that causes the fewest extra downloads within the scope. The c
 
 // Picks 18.2.0.
 ```
+
+A single strict remote on an old major can move non-strict remotes to that major, without a message. To prevent that, let the host ship the package or set [`latestSharedExternal`](configuration.md#profile).
 
 Ties break toward the version a warm page already shares (keeping it saves a download), then toward the candidate that leaves the fewest entrypoints [uncovered](#entrypoint-coverage-and-tearing), and then toward the newest tag. So a newer non-strict version that an added remote ships is adopted on the next cold init — after `clearStorage`, an orchestrator upgrade or, with `sessionStorage`, in a new tab.
 

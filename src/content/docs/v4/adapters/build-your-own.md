@@ -68,8 +68,8 @@ The source-code phases (the last two families) are special: the core keeps their
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `entryPoints` | `EntryPoint[]` | `{ fileName, outName, key? }`. Use `fileName` as the bundler's entry source and `outName` as the basename of the emitted file — as given, or as `<outName>-<hash>` when `options.hash` is set. The core keeps every `outName` in a bundle unique (`./a/Cmp` and `./b/Cmp` become `Cmp` and `Cmp_2`). Keep the order: it decides how shared code is split into chunks. |
-| `external` | `string[]` | Modules the bundler must _not_ inline. A name also covers its subpaths and `*` is a wildcard, matched against the specifier as written; a match stays as written. A bundler whose externals match exactly has to widen them — `matchesExternal` from `@softarc/native-federation/internal` implements the core's rule. |
+| `entryPoints` | `EntryPoint[]` | `{ fileName, outName, key? }`. Use `fileName` as the bundler's entry source and `outName`, which includes `.js`, as the basename of the emitted file — as given, or with `-<hash>` before `.js` when `options.hash` is set. The core keeps every `outName` in a bundle unique (`./a/Cmp` and `./b/Cmp` become `Cmp.js` and `Cmp_2.js`). Keep the order: it decides how shared code is split into chunks. |
+| `external` | `string[]` | Modules the bundler must _not_ inline. A name also covers its subpaths and `*` is a wildcard, matched against the specifier as written; a match stays as written. A bundler whose externals match exactly has to widen them — `matchesExternal(specifier, external)` from `@softarc/native-federation/internal` implements the core's rule. |
 | `outdir` | `string` | Absolute target directory for emitted files. For externals it points at that bundle's folder in the cache directory; for the source-code phases it's the project's resolved `outputPath`. |
 | `kind` | `'shared' \| 'mapping' \| 'exposed'` | Which family of phases this is (see §2). |
 | `isMappingOrExposed` | `boolean` | Deprecated — read `kind`. `true` for the source-code phases. |
@@ -195,22 +195,30 @@ Watch failures are reported: if a directory watch can't be opened — descriptor
 Two file saves in quick succession should produce exactly one successful rebuild — not two races to the same output. The core ships `RebuildQueue` for that:
 
 ```ts
+import { setTimeout as delay } from 'node:timers/promises';
 import { RebuildQueue, AbortedError } from '@softarc/native-federation/internal';
+
+const abortableDelay = (ms: number, signal: AbortSignal) =>
+  delay(ms, undefined, { signal }).catch(() => {
+    throw new AbortedError('[rebuild] cancelled');
+  });
 
 const rebuildQueue = new RebuildQueue();
 
 async function triggerRebuild(): Promise<void> {
   await rebuildQueue.track(async signal => {
+    let files: string[] = [];
     try {
       await abortableDelay(rebuildDelay, signal);
 
-      const files = [...pendingChanges];
+      files = [...pendingChanges];
       pendingChanges.clear();
 
       await rebuildForFederation(config, options, externals, files, signal);
       syncNfFileWatcher(watcher, bundlerCache);
       return { success: true };
     } catch (error) {
+      for (const file of files) pendingChanges.add(file); // the next rebuild still needs them
       if (error instanceof AbortedError) {
         return { success: false, cancelled: true };
       }
@@ -373,6 +381,7 @@ import {
   type NfFileWatcher,
 } from '@softarc/native-federation/internal';
 import { createMyAdapter } from './my-adapter';
+import { abortableDelay } from './abortable-delay'; // see §8
 
 export async function runMyBuilder(federationConfigPath: string, options: MyOptions) {
   const adapter = createMyAdapter();
@@ -408,9 +417,10 @@ export async function runMyBuilder(federationConfigPath: string, options: MyOpti
 
   async function triggerRebuild() {
     await rebuildQueue.track(async signal => {
+      let files: string[] = [];
       try {
         await abortableDelay(options.rebuildDelay ?? 50, signal);
-        const files = [...pendingChanges];
+        files = [...pendingChanges];
         pendingChanges.clear();
 
         federationInfo = await rebuildForFederation(
@@ -419,6 +429,7 @@ export async function runMyBuilder(federationConfigPath: string, options: MyOpti
         syncNfFileWatcher(watcher, bundlerCache, linkedDirs);
         return { success: true };
       } catch (error) {
+        for (const file of files) pendingChanges.add(file); // the next rebuild still needs them
         if (error instanceof AbortedError) return { success: false, cancelled: true };
         return { success: false };
       }

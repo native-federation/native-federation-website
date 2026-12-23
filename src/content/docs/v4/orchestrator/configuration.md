@@ -12,7 +12,7 @@ Everything you pass as the second argument to `initFederation` lives on this pag
 
 ## <a id="host"></a> 1. Host configuration
 
-A **host remote entry** is a `remoteEntry.json` published by the host itself. Whenever an external appears both in the host entry and in a regular remote, the host version wins — making this the right escape hatch for locking a framework or design-system version globally.
+A **host remote entry** is a `remoteEntry.json` published by the host itself. Whenever an external appears both in the host entry and in a regular remote, the host version wins — making this the right escape hatch for locking a framework or design-system version globally. A strict remote whose range rejects the host's version still loads its own copy.
 
 ```ts
 type HostOptions = {
@@ -32,7 +32,7 @@ type HostOptions = {
 | Option                      | Default | Description                                                                                                                                                                                                      |
 | --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hostRemoteEntry`           | `false` | Adds a host `remoteEntry.json` that takes precedence during shared-version resolution. Can be a URL, the full object form, or `false` to disable.                                                                |
-| `hostRemoteEntry.cacheTag`  | _none_  | Opaque string appended as a query parameter — the orchestrator treats a new `cacheTag` as a different file and refetches. Use this to bust caches after a host redeploy. Applies to the host's entry only; use [`profile.cacheTag`](#profile) for the other remotes.                                         |
+| `hostRemoteEntry.cacheTag`  | _none_  | Appended as `?cacheTag=` to the request, to bust HTTP caches. It does not refresh an entry kept in `sessionStorage` or `localStorage`; use `overrideCachedRemotesIfURLMatches` or a new URL. Applies to the host's entry only; use [`profile.cacheTag`](#profile) for the other remotes.                                         |
 | `hostRemoteEntry.integrity` | _none_  | SRI hash (`sha256-…`, `sha384-…`, `sha512-…`) verified against the response bytes of the host `remoteEntry.json` before it is parsed. See [Security — Subresource Integrity](security.md#subresource-integrity). |
 | `manifestIntegrity`         | _none_  | SRI hash for the manifest URL passed as the first argument to `initFederation`. When set, the orchestrator hashes the response bytes and rejects with `NFError` on mismatch.                                     |
 
@@ -120,7 +120,7 @@ initFederation("http://example.org/manifest.json", {
 
 > See [Security — Trusted Types](security.md#trusted-types) for the recommended CSP header and how the orchestrator interacts with a host-defined policy.
 
-> **Note:** With native import maps (`useDefaultImportMap()`), the orchestrator usually adds its import map after module loading has started, and [dynamic init](version-resolver.md#dynamic-init) adds more maps later. That needs a browser that supports multiple import maps: Chrome/Edge 133+ and Safari 18.4+; Firefox only behind the `dom.multiple_import_maps.enabled` preference. There is no feature test for it, so for browsers without support use `useShimImportMap({ shimMode: true })`. See [caniuse](https://caniuse.com/mdn-html_elements_script_type_importmap_multiple_import_maps).
+> **Note:** With native import maps (`useDefaultImportMap()`), the orchestrator usually adds its import map after module loading has started, and [dynamic init](version-resolver.md#dynamic-init) adds more maps later. That needs a browser that supports multiple import maps: Chrome/Edge 133+, Safari 18.4+ or Firefox 162+. There is no feature test for it, so if you support older versions, including Firefox ESR, use `useShimImportMap({ shimMode: true })`. See [caniuse](https://caniuse.com/mdn-html_elements_script_type_importmap_multiple_import_maps).
 
 ### <a id="preloading"></a> Preloading
 
@@ -232,14 +232,14 @@ type ModeOptions = {
 
 ### Strictness
 
-All flags default to `false`, which means "log and continue". Setting `strict: true` turns them all on at once.
+All flags default to `false`: the orchestrator continues, and by default you see nothing. To see what it skipped, set `logger: consoleLogger` and `logLevel: 'warn'`. `initFederation` waits for every `remoteEntry.json` and has no timeout of its own. Setting `strict: true` turns them all on at once.
 
 | Option                                          | Effect                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `strict`                                        | Shortcut — sets every specific strict flag below to `true`.                                                                                                                                                                                                                                                                                  |
-| `strict.strictRemoteEntry`                      | Throws on malformed `remoteEntry.json`. When `false`, the broken remote is skipped and initialization continues.                                                                                                                                                                                                                             |
-| `strict.strictExternalCompatibility`            | Throws when two shared externals have incompatible version ranges. When `false`, the incompatible version is demoted to a scoped external with a warning.                                                                                                                                                                                    |
-| `strict.strictExternalSameVersionCompatibility` | Niche edge case — throws when an already-cached shared version is re-submitted with a different `requiredVersion` range. Otherwise, the cached entry is preserved.                                                                                                                                                                           |
+| `strict.strictRemoteEntry`                      | A remote whose `remoteEntry.json` cannot be fetched, fails its integrity check or is malformed is skipped, and `initFederation` still resolves. You notice it when `loadRemoteModule` rejects with "Failed to load module". With `true`, `initFederation` rejects, so one bad remote stops them all.                                                                                                                                                                                                                             |
+| `strict.strictExternalCompatibility`            | Rejects when a `strictVersion` range rejects the shared version. When `false`, that remote loads its own copy. Only [pool](pooling.md) members and remotes added later log a warning.                                                                                                                                                                                    |
+| `strict.strictExternalSameVersionCompatibility` | Throws when two remotes ship the same version of a package with different `requiredVersion` texts and the later one sets `strictVersion`. Included in `strict: true`.                                                                                                                                                                           |
 | `strict.strictExternalVersion`                  | Throws if a shared external's `version` is missing or not valid semver. When `false`, the external is instead coerced to the smallest version matching its `requiredVersion` range — unless `profile.skipInvalidExternalVersions` is on, in which case it is skipped. This flag takes precedence over `profile.skipInvalidExternalVersions`. |
 | `strict.strictImportMap`                        | Throws when the import-map builder encounters corrupt cache state.                                                                                                                                                                                                                                                                           |
 
@@ -325,8 +325,7 @@ import {
 // { latestSharedExternal: false, skipInvalidExternalVersions: false, overrideCachedRemotes: 'never',     overrideCachedRemotesIfURLMatches: false, mergeManifests: true, enableDebugging: false }
 
 initFederation("http://example.org/manifest.json", {
-  strict: true,
-  profile: cachingProfile,
+  profile: defaultProfile,
 });
 ```
 
@@ -415,39 +414,6 @@ There are two ways to read the state:
 Each namespace carries its own `version`, because separate orchestrator bundles on one page can publish side by side. Publishing never fails `initFederation`: if the global can't be written, the descriptor is simply missing.
 
 A custom `StorageEntryCreator` (exported from `/options`, together with `StorageEntryHandler`) reports `'custom'` unless you tag it with a `type` property — e.g. `myStorage.type = 'localStorage'` when it wraps `localStorage` with the same key layout. The published object is typed as `NFOrchestratorGlobal`, exported from `@softarc/native-federation-orchestrator/options`.
-
-## Putting it together
-
-```ts
-import { initFederation } from "@softarc/native-federation-orchestrator";
-import {
-  consoleLogger,
-  sessionStorageEntry,
-  useShimImportMap,
-  cachingProfile,
-} from "@softarc/native-federation-orchestrator/options";
-
-const { loadRemoteModule } = await initFederation(manifest, {
-  // Host
-  hostRemoteEntry: { url: "./host-remoteEntry.json", cacheTag: "2025-04-22" },
-
-  // Import map
-  ...useShimImportMap({ shimMode: true }),
-
-  // Logging
-  logLevel: "warn",
-  logger: consoleLogger,
-
-  // Modes
-  strict: { strictRemoteEntry: true, strictExternalCompatibility: true },
-  profile: cachingProfile,
-
-  // Storage
-  storage: sessionStorageEntry,
-  storageNamespace: "__NATIVE_FEDERATION__",
-  clearStorage: false,
-});
-```
 
 ## See also
 

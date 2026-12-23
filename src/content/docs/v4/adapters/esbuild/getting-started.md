@@ -13,7 +13,15 @@ npm i -D @softarc/native-federation @softarc/native-federation-esbuild
 npm i @softarc/native-federation-orchestrator
 ```
 
-`@softarc/native-federation` is a peer dependency of the adapter. esbuild comes with the adapter, and its CommonJS interop handles React without any extra configuration.
+`@softarc/native-federation` is a peer dependency of the adapter. esbuild comes with the adapter.
+
+The adapter works with any framework. This example uses React, so install that too:
+
+```bash
+npm i react react-dom
+```
+
+Then add a `tsconfig.json` with `{ "compilerOptions": { "jsx": "react-jsx" } }`. The adapter's CommonJS interop handles React without any extra configuration.
 
 Also make sure your `package.json` has `"type": "module"` — the adapter and its generated `federation.config.js` are native ESM.
 
@@ -22,50 +30,18 @@ Also make sure your `package.json` has `"type": "module"` — the adapter and it
 Declare the remote's name, what it exposes, and how it shares dependencies. This is the exact configuration the React example uses:
 
 ```js
-import {
-  withNativeFederation,
-  shareAll,
-} from "@softarc/native-federation/config";
-import { REACT_SKIP_LIST } from "@softarc/native-federation-esbuild/frameworks/react";
+// federation.config.js
+import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
+import { REACT_SKIP_LIST } from '@softarc/native-federation-esbuild/frameworks/react';
 
 export default withNativeFederation({
-  name: "@team/mfe1",
-
-  exposes: {
-    "./Bootstrap": "./src/bootstrap.tsx"
-  },
-
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: "auto",
-    }, {
-      skipList: REACT_SKIP_LIST,
-      overrides: {
-        "react": {
-          singleton: true,
-          strictVersion: true,
-          requiredVersion: "auto",
-          includeSecondaries: { keepAll: true }
-        },
-        "react-dom": {
-          singleton: true,
-          strictVersion: true,
-          requiredVersion: "auto",
-          includeSecondaries: { keepAll: true }
-        }
-      }
-    }),
-  },
-
-  features: {
-    ignoreUnusedDeps: true
-  }
+  name: 'mfe1',
+  exposes: { './Bootstrap': './src/bootstrap.tsx' },
+  shared: fromPackageJson()
+    .skip(REACT_SKIP_LIST)
+    .patch(['react', 'react-dom'], { includeSecondaries: { keepAll: true } }),
 });
 ```
-
-`shareAll` is deprecated in core; the equivalent with `fromPackageJson(...).skip(REACT_SKIP_LIST).patch(['react', 'react-dom'], { includeSecondaries: { keepAll: true } })` is shown in [Sharing React](react-interop.md#sharing-react).
 
 A few things are specifically shaped for React; the rest is standard federation config — see [federation.config.js](../../core/configuration.md) for the full schema.
 
@@ -78,29 +54,23 @@ A few things are specifically shaped for React; the rest is standard federation 
 The adapter does not ship a CLI. You call `runEsBuildBuilder` from a small Node script:
 
 ```js
-import { createServer } from 'http';
-import { readFileSync, existsSync } from 'fs';
-import { extname, join } from 'path';
+// build.mjs
+import * as esbuild from 'esbuild';
 import { runEsBuildBuilder } from '@softarc/native-federation-esbuild';
 
-const isDev = process.argv.includes('--dev');
-
+const dev = process.argv.includes('--dev');
 const federation = await runEsBuildBuilder('federation.config.js', {
   outputPath: 'dist',
-  tsConfig: 'tsconfig.json',
-  dev: isDev,
-  watch: isDev,
-  entryPoints: ['src/bootstrap.tsx'],
-  adapterConfig: { plugins: [] },
+  dev,
+  watch: dev,
 });
 
-if (isDev) {
-  // …simple static server for dist/ + public/ on :3000 …
-  process.on('SIGINT',  async () => { await federation.close(); process.exit(0); });
-  process.on('SIGTERM', async () => { await federation.close(); process.exit(0); });
+if (dev) {
+  // The host runs on another origin, so the remote has to allow CORS.
+  const server = await esbuild.context({});
+  await server.serve({ servedir: 'dist', port: 3000, cors: { origin: '*' } });
 } else {
   await federation.close();
-  console.log('Build complete.');
 }
 ```
 
@@ -114,7 +84,7 @@ The option names mirror `EsBuildBuilderOptions` one-to-one (see [Builder](builde
 
 In production mode (`npm run build`), the script awaits `federation.close()` to tear esbuild down cleanly and exits. In dev mode, `watch: true` keeps the process alive — the adapter rebuilds on file changes and the tiny HTTP server serves `dist/` and `public/`.
 
-> **Note:** The example uses a hand-written `http.createServer` because the adapter is deliberately framework-agnostic. You can just as easily pipe its output into Vite, a Fastify static server, or `@web/dev-server`.
+A remote on another origin must send CORS headers, otherwise the browser blocks it.
 
 ## 4. Host page (`public/index.html`)
 
@@ -129,14 +99,14 @@ The host page declares the remotes, pulls in the orchestrator runtime, and mount
 
     <!-- 1. Declare your micro frontends (remotes) -->
     <script type="application/json" id="mfe-manifest">
-      { "@team/mfe1": "./remoteEntry.json" }
+      { "mfe1": "http://localhost:3000/remoteEntry.json" }
     </script>
 
     <!-- 2. Trigger module loading once the orchestrator is ready -->
     <script>
       window.addEventListener(
         "mfe-loader-available",
-        (e) => { e.detail.loadRemoteModule("@team/mfe1", "./Bootstrap"); },
+        (e) => { e.detail.loadRemoteModule("mfe1", "./Bootstrap"); },
         { once: true }
       );
     </script>

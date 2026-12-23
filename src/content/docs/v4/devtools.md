@@ -82,7 +82,7 @@ The tab appears only when the capture carries pool tags.
 The panel reports what the runtime committed — nothing more. Keep three boundaries in mind when reading it:
 
 - **Resolution is not execution.** _Mapped_ means the import map points a specifier at a file. It does not prove the file was loaded, let alone that its code ran — the Network panel answers that.
-- **Failed remotes are invisible.** A remote whose `remoteEntry.json` could not be loaded never enters the registry, so it does not appear in the panel. Its error shows up in the browser console instead.
+- **Failed remotes are invisible.** A remote whose `remoteEntry.json` could not be loaded never enters the registry, so it does not appear in the panel. Its error shows up in the console only with a logger at `warn`.
 - **Declared is not used.** A participant's row shows the range it declared and where that resolved — not whether the remote actually imports the package at runtime.
 
 The extension is strictly read-only: it requests no host permissions and injects no content scripts. It inspects the page; it never mutates it. The [repository](https://github.com/native-federation/devtools) documents the design constraints behind that.

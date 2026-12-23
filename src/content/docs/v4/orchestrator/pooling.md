@@ -84,6 +84,7 @@ Pooling is inert until a remote labels a family. Reach for it when:
 - **Yes** — you share a package family published from one monorepo (`@angular/*`, `@acme/*`) across remotes that **deploy independently**. This is the case it was built for: independent deploys are exactly what lets versions drift apart between members.
 - **Yes** — you share an unscoped lockstep pair (`react` + `react-dom`, `vue` + `vue-router`).
 - **Yes** — you share a design system or SDK that is itself compiled against a shared framework. That is the second example above.
+- **Not yet** — your remotes only differ because one raised its range. Lower the range first. If the host lacks a member of the pool, a new version of that member can take remotes off the host's framework.
 - **Probably not** — all your remotes build from one repo at one commit and deploy in lockstep. They already agree. Pooling will find nothing to do and cost nothing, but it solves a problem you don't have.
 - **No** — you share only flat, independent libraries. There is no family to keep coherent.
 

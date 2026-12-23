@@ -211,7 +211,7 @@ export const routes: Routes = [
   {
     path: 'flights',
     loadComponent: () =>
-      loadRemoteModule('mfe1', './Component').then((m) => m.AppComponent),
+      loadRemoteModule('mfe1', './Component').then((m) => m.App),
   },
   {
     path: '**',
@@ -243,4 +243,4 @@ Navigate to the `flights` route to load the remote component into the host. The 
 - [Angular Adapter — Getting Started](angular-adapter/getting-started.md)
 - [Set up SSR & Hydration](ssr-hydration.md)
 - [Combine with Module Federation](native-and-module-federation.md)
-- [Frequently Asked Questions](faq.md)
+- [Troubleshooting](faq.md)

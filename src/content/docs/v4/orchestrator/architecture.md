@@ -327,7 +327,7 @@ What happens:
 
 What you get:
 
-- Teams deploy on their own cadence without coordinating releases.
+- Teams deploy separately. Whoever serves a shared package is a runtime dependency of the remotes that use it.
 - Shared libraries download once and are reused across remotes.
 - The browser HTTP cache keeps warm navigations near-instant.
 

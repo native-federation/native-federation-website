@@ -120,6 +120,9 @@ const DESCRIPTIONS: Record<string, string> = {
 
 // Ids whose page means something different per version. Consulted before DESCRIPTIONS.
 const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
+	v4: {
+		faq: 'look up an error text or symptom; read only when something fails',
+	},
 	v5: {
 		migration: 'upgrade a v4 build to the v5 core: every removed config form with its replacement, and the adapter contract changes',
 		core: 'preview status, why v5, and what the core package does',

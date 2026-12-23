@@ -217,7 +217,7 @@ URLs without a hash are simply omitted from the `integrity` block (matching the 
 
 ### Pinning `remoteEntry.json` and `manifest.json`
 
-`remoteEntry.json` and `manifest.json` are fetched as JSON, not as scripts, so SRI's `<script integrity>` attribute does not apply. The orchestrator instead computes a SHA-256 / SHA-384 / SHA-512 digest of the response bytes itself (`crypto.subtle.digest`) and compares it to the hash you provide. A mismatch rejects with an `NFError`.
+`remoteEntry.json` and `manifest.json` are fetched as JSON, not as scripts, so SRI's `<script integrity>` attribute does not apply. The orchestrator instead computes a SHA-256 / SHA-384 / SHA-512 digest of the response bytes itself (`crypto.subtle.digest`) and compares it to the hash you provide. A wrong manifest hash rejects `initFederation`. A remote or host entry with a wrong hash is skipped, and the host's version locks with it, unless `strictRemoteEntry` is on.
 
 #### Per-remote integrity in the manifest
 

@@ -53,11 +53,11 @@ The simplest integration uses the pre-built `quickstart.mjs` runtime and a decla
 
 ### Three pieces, three responsibilities
 
-**The manifest** (`<script type="application/json" id="mfe-manifest">`) tells the orchestrator where every remote lives. The `id="mfe-manifest"` is required — `quickstart.mjs` specifically looks up that element. Each key is the logical remote name used by `loadRemoteModule`; each value is the URL of a `remoteEntry.json`.
+**The manifest** (`<script type="application/json" id="mfe-manifest">`) tells the orchestrator where every remote lives. The `id="mfe-manifest"` is required — `quickstart.mjs` specifically looks up that element. Each key must equal the `name` in that remote's `federation.config`; otherwise the remote is registered under its own name. Each value is the URL of a `remoteEntry.json`. A remote on another origin must send CORS headers, otherwise the browser blocks it.
 
 > **Note:** In production, you'll often fetch the manifest from a discovery service (feature-flag backend, micro-frontend registry, tenant-aware feed) rather than hard-coding it. For that, use the [custom implementation](#custom-implementation) below and pass `initFederation` a URL instead of an object.
 
-Manifest entries can also be supplied as objects to pin a `remoteEntry.json` against an SRI hash — the orchestrator hashes the response bytes and rejects on mismatch before parsing. Both forms can coexist:
+Manifest entries can also be supplied as objects to pin a `remoteEntry.json` against an SRI hash — the orchestrator hashes the response bytes and skips the remote on a mismatch. Both forms can coexist:
 
 ```json
 {
@@ -144,35 +144,25 @@ npm install @softarc/native-federation-orchestrator es-module-shims
 // src/orchestrator.ts
 import 'es-module-shims';
 import { initFederation } from '@softarc/native-federation-orchestrator';
-import {
-  consoleLogger,
-  sessionStorageEntry,
-  useShimImportMap,
-} from '@softarc/native-federation-orchestrator/options';
+import { consoleLogger, useShimImportMap } from '@softarc/native-federation-orchestrator/options';
 
-(async () => {
-  const manifest = {
-    'team/button': 'http://localhost:3000/remoteEntry.json',
-    'team/header': 'http://localhost:4000/remoteEntry.json',
-  };
+const manifest = {
+  'team/button': 'http://localhost:3000/remoteEntry.json',
+  'team/header': 'http://localhost:4000/remoteEntry.json',
+};
 
-  try {
-    const { loadRemoteModule } = await initFederation(manifest, {
-      logLevel: 'error',
-      logger: consoleLogger,
-      storage: sessionStorageEntry,
-      ...useShimImportMap({ shimMode: true }),
-    });
+const { loadRemoteModule } = await initFederation(manifest, {
+  ...useShimImportMap({ shimMode: true }),
+  logger: consoleLogger,
+  logLevel: 'warn', // a remote that cannot be reached is skipped with a warning
+});
 
-    await Promise.all([
-      loadRemoteModule('team/button', './Button'),
-      loadRemoteModule('team/header', './Header'),
-    ]);
-  } catch (error) {
-    console.error('Failed to initialize micro frontends:', error);
-    // application-specific fallback
-  }
-})();
+// Not awaited together: one remote that fails must not hold back the others.
+const load = (remote: string, module: string) =>
+  loadRemoteModule(remote, module).catch(error => console.error(`${remote} is unavailable`, error));
+
+load('team/button', './Button');
+load('team/header', './Header');
 ```
 
 `initFederation` accepts either an inline manifest object or a URL string that points to a remote manifest file; both forms return a promise that resolves with the loader API (see [Loading remote modules](#load-remote-module)).
@@ -185,18 +175,17 @@ import {
   <head>
     <title>Application</title>
     <script type="esms-options">{ "shimMode": true }</script>
-    <script async src="https://ga.jspm.io/npm:es-module-shims@2.6.0/dist/es-module-shims.js"></script>
   </head>
   <body>
     <my-header></my-header>
     <my-button>Click me</my-button>
 
-    <script type="module-shim" src="./orchestrator.js"></script>
+    <script type="module" src="./orchestrator.js"></script>
   </body>
 </html>
 ```
 
-`type="module-shim"` tells es-module-shims to execute the script under its own loader — which is what enables the orchestrator to inject new import maps after the page loaded. On evergreen browsers you can also use `type="module"` when you don't need dynamic init.
+The bundle contains es-module-shims, so don't load it from a CDN as well. The `esms-options` tag must come before the script: in shim mode, es-module-shims loads the remotes, which lets the orchestrator add import maps after the page has loaded.
 
 ### Bundling the orchestrator
 
@@ -210,7 +199,7 @@ await esbuild.build({
   entryPoints: ['src/orchestrator.ts'],
   bundle: true,
   format: 'esm',
-  outfile: 'dist/orchestrator.min.js',
+  outfile: 'dist/orchestrator.js',
   minify: true,
   platform: 'browser',
   target: 'es2022',
@@ -352,9 +341,9 @@ await initFederation(manifest, {
 });
 ```
 
-The `hostRemoteEntry` is the host's own `remoteEntry.json` — the _host_ participating in federation as a first-class peer. By design, it has **precedence over every other remote entry**: for any shared dependency the host declares, the host's version is the one committed to the import map for that scope. The version resolver is bypassed entirely for those packages.
+The `hostRemoteEntry` is the host's own `remoteEntry.json` — the _host_ participating in federation as a first-class peer. By design, it has **precedence over every other remote entry**: for any shared dependency the host declares, the host's version is the one committed to the import map for that scope. A strict remote whose range rejects the host's version still loads its own copy.
 
-Use it to **force or lock a specific version** of a dependency across the whole application — Angular, React, a design system, a shared SDK — without relying on whatever the resolver would otherwise pick from the remotes. Anything the host does _not_ declare keeps going through normal resolution. The optional `cacheTag` lets you invalidate the cached host entry after a deploy without changing its URL. It applies to the host entry only; to tag every remote, set [`profile.cacheTag`](configuration.md#profile).
+Use it to **force or lock a specific version** of a dependency across the whole application — Angular, React, a design system, a shared SDK — without relying on whatever the resolver would otherwise pick from the remotes. Anything the host does _not_ declare keeps going through normal resolution. The optional `cacheTag` busts HTTP caches; it does not refresh an entry kept in persisted storage. It applies to the host entry only; to tag every remote, set [`profile.cacheTag`](configuration.md#profile).
 
 If you _don't_ want the host's versions to take precedence, just drop the `hostRemoteEntry` option and add the same `remoteEntry.json` to the manifest as a regular remote instead:
 
@@ -368,14 +357,23 @@ await initFederation({
 
 In this form the host participates in federation but doesn't win version fights — its shared dependencies go through the same resolver as every other remote, which is useful when the host is just another peer rather than the authority.
 
+## Releasing a remote
+
+1. Upload the hashed files first and `remoteEntry.json` last.
+2. Keep the old files: open tabs, and other remotes that share a package from this build, still load them.
+3. Serve `remoteEntry.json` and the manifest with `Cache-Control: no-cache`. Hashed files never change, so they can be cached for good.
+
 ## Framework integration
 
-The orchestrator only needs a browser and a script tag, so it drops into any framework. Below is the Angular flow; the same pattern works for Vue, Svelte and other SPA frameworks — initialize first, bootstrap second.
+The orchestrator only needs a browser and a script tag, so it drops into any framework. The pattern is always the same: initialize first, bootstrap second.
 
-### Angular host
+### Host with its own shared packages
+
+In Angular, use the [Angular adapter](../angular-adapter/runtime.md), which does this for you. Elsewhere, start with an entry that loads the rest of the host through the orchestrator:
 
 ```ts
 // src/main.ts
+import 'es-module-shims';
 import { initFederation } from '@softarc/native-federation-orchestrator';
 import { useShimImportMap } from '@softarc/native-federation-orchestrator/options';
 
@@ -400,28 +398,17 @@ initFederation(
 
 `loadRemoteModule` routes through the orchestrator's `loadModuleFn` — in shim mode, that's `importShim`, which actually sees the import map the orchestrator just committed. A raw `import('./bootstrap')` would bypass the shim loader and miss every shared external. The `'__NF-HOST__'` name is the default assigned to `hostRemoteEntry` (override it via `hostRemoteEntry.name`), and `./bootstrap` must be listed in the host's `federation.config.mjs` under `exposes`.
 
-```ts
-// src/bootstrap.ts
-import { bootstrapApplication } from '@angular/platform-browser';
-import { ApplicationConfig, InjectionToken, provideZoneChangeDetection } from '@angular/core';
-import { AppComponent } from './app/app.component';
-import { LoadRemoteModule } from '@softarc/native-federation-orchestrator';
+```tsx
+// src/bootstrap.tsx
+import { createRoot } from 'react-dom/client';
+import type { LoadRemoteModule } from '@softarc/native-federation-orchestrator';
+import { App } from './App';
 
-export const MODULE_LOADER = new InjectionToken<LoadRemoteModule>('MODULE_LOADER');
-
-const appConfig = (loader: LoadRemoteModule): ApplicationConfig => ({
-  providers: [
-    { provide: MODULE_LOADER, useValue: loader },
-    provideZoneChangeDetection({ eventCoalescing: true }),
-  ],
-});
-
-export const bootstrap = (loader: LoadRemoteModule) =>
-  bootstrapApplication(AppComponent, appConfig(loader))
-    .catch(err => console.error(err));
+export const bootstrap = (loadRemoteModule: LoadRemoteModule) =>
+  createRoot(document.getElementById('root')!).render(<App loadRemoteModule={loadRemoteModule} />);
 ```
 
-Injecting `MODULE_LOADER` keeps routing, guards and services framework-idiomatic while still backed by the orchestrator's import map.
+React is only the example here: start your own framework in `bootstrap`, and pass `loadRemoteModule` on through props, context or dependency injection.
 
 ## Next steps
 

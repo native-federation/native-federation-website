@@ -15,6 +15,6 @@ The comprehensive article series on Angular Architects covers everything you nee
 ## Quick Links
 
 - [Working Example](/docs/v3/example/)
-- [Frequently Asked Questions](faq.md)
+- [Troubleshooting](faq.md)
 - [The Mental Model](mental-model.md)
 - [GitHub Repository](https://github.com/native-federation)

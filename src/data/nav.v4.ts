@@ -104,9 +104,9 @@ export const navV4: NavSection[] = [
 	{
 		section: 'Reference',
 		items: [
-			{ label: 'FAQ', id: 'faq' },
 			{ label: 'Blog Series', id: 'documentation' },
 			{ label: 'Architecture Workshop', id: 'workshop' },
+			{ label: 'Troubleshooting', id: 'faq' },
 		],
 	},
 ];

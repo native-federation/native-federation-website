@@ -33,10 +33,10 @@ initFederation("federation.manifest.json", {
 // projects/<project>/src/bootstrap.ts
 // ← whatever your original main.ts contained, e.g.
 import { bootstrapApplication } from "@angular/platform-browser";
-import { AppComponent } from "./app/app.component";
+import { App } from "./app/app";
 import { appConfig } from "./app/app.config";
 
-bootstrapApplication(AppComponent, appConfig).catch((err) =>
+bootstrapApplication(App, appConfig).catch((err) =>
   console.error(err),
 );
 ```
@@ -78,7 +78,7 @@ Everything else is handed straight to the orchestrator and overrides the adapter
 ```ts
 initFederation("federation.manifest.json", {
   sse: true,
-  logLevel: "info",
+  logLevel: "warn",
   cacheTag: BUILD_HASH,
 });
 ```
@@ -104,7 +104,7 @@ export const APP_ROUTES: Routes = [
   {
     path: "flights",
     loadComponent: () =>
-      loadRemoteModule("mfe1", "./Component").then((m) => m.AppComponent),
+      loadRemoteModule("mfe1", "./Component").then((m) => m.App),
   },
   {
     path: "orders",
@@ -158,12 +158,12 @@ initFederation("federation.manifest.json", {
 ```ts
 // projects/shell/src/bootstrap.ts
 import { bootstrapApplication } from "@angular/platform-browser";
-import { AppComponent } from "./app/app.component";
+import { App } from "./app/app";
 import { appConfig } from "./app/app.config";
 import { NativeFederationResult } from "@angular-architects/native-federation";
 
 export const bootstrap = (nf: NativeFederationResult) =>
-  bootstrapApplication(AppComponent, appConfig(nf)).catch((err) =>
+  bootstrapApplication(App, appConfig(nf)).catch((err) =>
     console.error(err),
   );
 ```
@@ -208,10 +208,10 @@ export const routes = ({
   {
     path: "mfe3",
     loadComponent: () =>
-      loadRemoteModule<{ AppComponent: Type<unknown> }>(
+      loadRemoteModule<{ App: Type<unknown> }>(
         "mfe3",
         "./Component",
-      ).then((m) => m.AppComponent),
+      ).then((m) => m.App),
   },
 ];
 ```
@@ -321,10 +321,10 @@ export const routes = ({ initRemoteEntry }: NativeFederationResult): Routes => [
       initRemoteEntry("http://localhost:4203/remoteEntry.json", "mfe3")
         .then((nf) =>
           nf
-            .as<{ AppComponent: Type<unknown> }>()
+            .as<{ App: Type<unknown> }>()
             .loadRemoteModule("mfe3", "./Component"),
         )
-        .then((m) => m.AppComponent),
+        .then((m) => m.App),
   },
 ];
 ```
@@ -370,8 +370,8 @@ loadRemoteModule({
   exposedModule: "./Component",
   // resolved instead of rejecting — stands in for the module, so give it the
   // module's shape. Truthy-only: null / 0 / '' count as "no fallback".
-  fallback: { AppComponent: FallbackComponent },
-}).then((m) => m.AppComponent);
+  fallback: { App: FallbackComponent },
+}).then((m) => m.App);
 ```
 
 This is the [v3-era one-liner](/docs/v3/angular-adapter/runtime/#lazy-remote-registration), kept working so v3 call sites survive the upgrade, but deprecated for the reason given [above](#loadremotemodule): it resolves against a module-scoped instance from the most recent `initFederation` call. Prefer `initRemoteEntry` on an injected result. The `fallback` option has no direct equivalent — catch the rejection yourself:
@@ -379,7 +379,7 @@ This is the [v3-era one-liner](/docs/v3/angular-adapter/runtime/#lazy-remote-reg
 ```ts
 initRemoteEntry(url, "mfe3")
   .then((nf) => nf.loadRemoteModule("mfe3", "./Component"))
-  .catch(() => ({ AppComponent: FallbackComponent }));
+  .catch(() => ({ App: FallbackComponent }));
 ```
 
 ## Related
