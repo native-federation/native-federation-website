@@ -119,7 +119,7 @@ The [Orchestrator](orchestrator/index.md) — `@softarc/native-federation-orches
 
 Switching is an install + import change on the host; the emitted artifacts stay the same. The exact host bootstrap code depends on your framework — see the [Orchestrator overview](orchestrator/index.md) for configuration options, or [Angular Adapter -> Runtime](angular-adapter/runtime.md) for the Angular-specific bootstrap.
 
-> **Note:** **SSR.** On v4 the Orchestrator also runs server-side: its [`/node` entry](orchestrator/node.md) installs a `module.register()` loader hook so remote modules execute during server-side rendering. See [SSR & Hydration](ssr-hydration.md).
+> **Note:** **SSR.** On v4 the Orchestrator also runs server-side: its [`/node` entry](orchestrator/node.md) installs a `module.register()` loader hook so remote modules execute during server-side rendering. See [SSR & Hydration](angular-adapter/ssr.md).
 
 ## That's it
 

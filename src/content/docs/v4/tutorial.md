@@ -241,6 +241,6 @@ Navigate to the `flights` route to load the remote component into the host. The 
 ## What's Next?
 
 - [Angular Adapter — Getting Started](angular-adapter/getting-started.md)
-- [Set up SSR & Hydration](ssr-hydration.md)
+- [Set up SSR & Hydration](angular-adapter/ssr.md)
 - [Combine with Module Federation](native-and-module-federation.md)
 - [Troubleshooting](faq.md)
