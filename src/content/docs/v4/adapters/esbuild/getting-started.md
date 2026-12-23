@@ -10,12 +10,18 @@ This page walks the [React reference example](https://github.com/Aukevanoost/nat
 
 ```bash
 npm i -D @softarc/native-federation @softarc/native-federation-esbuild
-npm i @softarc/native-federation-orchestrator react react-dom
+npm i @softarc/native-federation-orchestrator
 ```
 
-`@softarc/native-federation` is a peer dependency of the adapter. esbuild comes with the adapter, and its CommonJS interop handles React without any extra configuration.
+`@softarc/native-federation` is a peer dependency of the adapter. esbuild comes with the adapter.
 
-Add a `tsconfig.json` with `{ "compilerOptions": { "jsx": "react-jsx" } }`.
+The adapter works with any framework. This example uses React, so install that too:
+
+```bash
+npm i react react-dom
+```
+
+Then add a `tsconfig.json` with `{ "compilerOptions": { "jsx": "react-jsx" } }`. The adapter's CommonJS interop handles React without any extra configuration.
 
 Also make sure your `package.json` has `"type": "module"` — the adapter and its generated `federation.config.js` are native ESM.
 
