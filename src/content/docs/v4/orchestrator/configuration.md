@@ -32,7 +32,7 @@ type HostOptions = {
 | Option                      | Default | Description                                                                                                                                                                                                      |
 | --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hostRemoteEntry`           | `false` | Adds a host `remoteEntry.json` that takes precedence during shared-version resolution. Can be a URL, the full object form, or `false` to disable.                                                                |
-| `hostRemoteEntry.cacheTag`  | _none_  | Opaque string appended as a query parameter — the orchestrator treats a new `cacheTag` as a different file and refetches. Use this to bust caches after a host redeploy.                                         |
+| `hostRemoteEntry.cacheTag`  | _none_  | Opaque string appended as a query parameter — the orchestrator treats a new `cacheTag` as a different file and refetches. Use this to bust caches after a host redeploy. Applies to the host's entry only; use [`profile.cacheTag`](#profile) for the other remotes.                                         |
 | `hostRemoteEntry.integrity` | _none_  | SRI hash (`sha256-…`, `sha384-…`, `sha512-…`) verified against the response bytes of the host `remoteEntry.json` before it is parsed. See [Security — Subresource Integrity](security.md#subresource-integrity). |
 | `manifestIntegrity`         | _none_  | SRI hash for the manifest URL passed as the first argument to `initFederation`. When set, the orchestrator hashes the response bytes and rejects with `NFError` on mismatch.                                     |
 
@@ -255,7 +255,7 @@ The profile controls _how_ the resolver picks winners and _whether_ it refreshes
 | `profile.skipInvalidExternalVersions`       | `false`       | When `true`, an external whose `version` is missing or not valid semver is skipped (never stored) instead of being coerced to the smallest version of its `requiredVersion` range. Has no effect when `strict.strictExternalVersion` is set — that throws instead.      |
 | `profile.overrideCachedRemotes`             | `'init-only'` | When to refetch a remote that already lives in cache — see below.                                                                                                                                                                                                       |
 | `profile.overrideCachedRemotesIfURLMatches` | `false`       | By default, a cached remote is only overridden when its URL changed. Set this to `true` to force refetch even when the URL is identical. Without it, a remote redeployed at the same URL keeps its stored `remoteEntry.json` over a persisted cache, even with a `cacheTag`; deploy each build at its own URL, or enable this. Has no effect under `overrideCachedRemotes: 'never'`. |
-| `profile.cacheTag`                          | _none_        | When set, appended as a `?cacheTag=<value>` query parameter to **every** remote's `remoteEntry.json` request, letting you bust HTTP caches across all remotes at once. The host's own `hostRemoteEntry.cacheTag` takes precedence for the host entry when both are set. |
+| `profile.cacheTag`                          | _none_        | When set, appended as a `?cacheTag=<value>` query parameter to **every** remote's `remoteEntry.json` request, letting you bust HTTP caches across all remotes at once. The host's own `hostRemoteEntry.cacheTag` takes precedence for the host entry when both are set. Also applies to remotes added with `initRemoteEntry`. The value is URL-encoded. |
 | `profile.mergeManifests`                    | `true`        | When `true`, every page's manifest adds to what storage keeps, so remotes from other pages (and ones loaded through `initRemoteEntry`) stay available. Set `false` only when every page passes the same complete manifest: an init then drops the stored remotes its manifest doesn't list, so a remote removed from the manifest stops being served on the next page. See [Remotes a manifest no longer lists](version-resolver.md#remotes-a-manifest-no-longer-lists). |
 | `profile.enableDebugging`                   | `false`       | **Deprecated:** use [`devtools.preferDevBuilds`](#devtools). It still works as before, and turns on dev-build preference on its own, even with `devtools.enable: false`. Development only. When `true`, `initFederation` ranks a copy built in dev mode right after the host when it picks the basis of a shared version, so the remote you are working on serves a package a static sibling of the same version would otherwise serve. On a reload the dev build serves only when the remotes are refetched (`overrideCachedRemotesIfURLMatches`) or storage is in `globalThis`. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
 
@@ -275,7 +275,7 @@ Opt-in behaviors that change how shared externals are processed and stored.
 
 ### <a id="devtools"></a> Devtools
 
-_`devtools.enable` and `devtools.preferDevBuilds` since 4.11.0; `devtools.transformRemoteEntryFn` since 4.10.2._ Everything in this group is for development and debugging. The defaults change nothing. `devtools.enable` switches the whole group off: set it to `false` on a page that should expose no diagnostic surface, such as production.
+Everything in this group is for development and debugging. The defaults change nothing. `devtools.enable` switches the whole group off: set it to `false` on a page that should expose no diagnostic surface, such as production.
 
 | Option                            | Default     | Description |
 | --------------------------------- | ----------- | ----------- |
@@ -350,7 +350,7 @@ type StorageOptions = {
 | `storage`             | `globalThisStorageEntry`  | How the cache is persisted. Built-ins: `globalThisStorageEntry`, `sessionStorageEntry`, `localStorageEntry`. Custom implementations are supported; like the built-ins, they must store a copy on `set` and return a fresh copy from `get`. |
 | `clearStorage`        | `false`                   | When `true`, `initFederation` wipes the namespace before initializing — handy for one-shot cache busts after a deploy. A cache written by another orchestrator version is always cleared once, automatically. |
 | `storageNamespace`    | `'__NATIVE_FEDERATION__'` | Namespace prefix for stored keys (e.g. `__NATIVE_FEDERATION__.remotes`). Change it to run multiple orchestrators on the same origin.                                                                         |
-| `exposeStorageGetter` | `true`                    | _Since 4.7.0._ Publishes a read-only `get(key)` on [`globalThis.__NF_ORCHESTRATOR__`](#storage-pointer), unless [`devtools.enable`](#devtools) is `false`. Set to `false` to keep the state of a custom storage unreadable for page scripts. |
+| `exposeStorageGetter` | `true`                    | Publishes a read-only `get(key)` on [`globalThis.__NF_ORCHESTRATOR__`](#storage-pointer), unless [`devtools.enable`](#devtools) is `false`. Set to `false` to keep the state of a custom storage unreadable for page scripts. |
 
 A write the storage rejects — a full `localStorage` or `sessionStorage`, for example — is logged as a warning. That page keeps its cache in memory from then on, and the next page starts without one.
 
@@ -383,14 +383,14 @@ initFederation("http://example.org/manifest.json", {
 
 ### <a id="storage-pointer"></a> Discovering the storage from tools
 
-_Since 4.7.0._ Every `initFederation` call publishes a frozen, read-only descriptor on `globalThis.__NF_ORCHESTRATOR__`, so devtools, browser extensions and debug scripts can find the cached state without knowing the host's config. A page that should expose no diagnostic surface turns it off with `devtools: { enable: false }` (_since 4.11.0_). The descriptor looks like this:
+Every `initFederation` call publishes a frozen, read-only descriptor on `globalThis.__NF_ORCHESTRATOR__`, so devtools, browser extensions and debug scripts can find the cached state without knowing the host's config. A page that should expose no diagnostic surface turns it off with `devtools: { enable: false }`. The descriptor looks like this:
 
 ```js
 globalThis.__NF_ORCHESTRATOR__ = {
   storage: {
     // keyed by storageNamespace; every namespace on the page is listed
     __NATIVE_FEDERATION__: {
-      version: "4.11.0", // the orchestrator that published this namespace
+      version: "4.12.0", // the orchestrator that published this namespace
       type: "localStorage", // 'globalThis' | 'localStorage' | 'sessionStorage' | 'custom'
       namespace: "__NATIVE_FEDERATION__",
       keys: ["remotes", "shared-externals", "scoped-externals", "shared-chunks", "cache-state"],

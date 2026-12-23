@@ -19,7 +19,7 @@ npm i @angular-architects/native-federation -D
 > | 22+ | `@angular-architects/native-federation` |
 > | 20 – 21 | `@angular-architects/native-federation-v4` |
 
-The package brings `@softarc/native-federation` (`~4.13.0`) and `@softarc/native-federation-orchestrator` (`^4.11.0`) as dependencies. The `ng add` step below adds `es-module-shims`, `@angular-devkit/build-angular` and `@softarc/native-federation-orchestrator` (as a devDependency) on top — nothing else to install up front.
+The package brings `@softarc/native-federation` (`~4.14.0`) and `@softarc/native-federation-orchestrator` (`^4.11.0`) as dependencies. The `ng add` step below adds `es-module-shims`, `@angular-devkit/build-angular` and `@softarc/native-federation-orchestrator` (as a devDependency) on top — nothing else to install up front.
 
 On the `-v4` package, `@angular/build` and `@angular-devkit/build-angular` are peer dependencies. Yarn doesn't install peers, so Yarn users add `@angular-devkit/build-angular` themselves, at the same version as their `@angular/build`.
 

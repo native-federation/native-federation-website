@@ -33,7 +33,7 @@ import {
 
 Everything except `mappingsFromWorkspace` is an Angular-aware wrapper; `mappingsFromWorkspace` is a plain re-export of the core builder (see [below](#shared-mappings)). Anything else (helpers, other types, advanced overrides) lives in the core — import it from `@softarc/native-federation/config` or `@softarc/native-federation/domain`.
 
-_Since 22.1.3_ the `FederationConfig` type is exported from this entry point too, next to the `withNativeFederation` that takes it. _Since 22.2.0_ so are `ExternalConfig`, `SharedExternalsConfig` and `SharedMappingEntry`. Add `// @ts-check` at the top of `federation.config.mjs` to have your editor check the config against `FederationConfig`.
+The `FederationConfig` type is exported from this entry point too, next to the `withNativeFederation` that takes it. So are `ExternalConfig`, `SharedExternalsConfig` and `SharedMappingEntry`. Add `// @ts-check` at the top of `federation.config.mjs` to have your editor check the config against `FederationConfig`.
 
 ## What `withNativeFederation` Adds
 
@@ -69,7 +69,7 @@ Why these:
 
 - **`zone.js`** patches global APIs and must run once per realm — sharing across remotes corrupts patching.
 - **`@angular/localize`** entries inject globals at boot and aren't safe to load lazily.
-- **`@angular/platform-browser/animations*`** and **`@angular/{router,common}/upgrade`** import an optional peer (`@angular/animations`, `@angular/upgrade`) and can't be built without it. _Since 22.2.4_ they are skipped only when that peer isn't installed; with it installed they are shared like any other entry point.
+- **`@angular/platform-browser/animations*`** and **`@angular/{router,common}/upgrade`** import an optional peer (`@angular/animations`, `@angular/upgrade`) and can't be built without it. They are skipped only when that peer isn't installed; with it installed they are shared like any other entry point.
 - **`@nx/angular`** is dev-only.
 - **Any `@angular/.../testing`** entry — these are not part of the runtime.
 
@@ -101,7 +101,7 @@ export default withNativeFederation({
 });
 ```
 
-_Since 22.3.0_ the base config is optional. Without one every dependency is shared with `singleton`, `strictVersion`, `requiredVersion: 'auto'` and `build: 'package'`; a base config you pass replaces that default instead of merging into it. See [core → `fromPackageJson`](../core/sharing.md#frompackagejson-recommended).
+The base config is optional. Without one every dependency is shared with `singleton`, `strictVersion`, `requiredVersion: 'auto'` and `build: 'package'`; a base config you pass replaces that default instead of merging into it. See [core → `fromPackageJson`](../core/sharing.md#frompackagejson-recommended).
 
 Unlike the core's `fromPackageJson`, this adapter's version pre-seeds `NG_SKIP_LIST` — the same list `shareAll` uses — so Angular-internal and localization packages are skipped out of the box and `.skip()` only lists what is specific to your app. The builder methods (`.only`, `.skip`, `.override`, `.patch`) are otherwise identical, and `shared` takes the builder as is; `.get()` and the `share` helper are deprecated, as in the core. See [core configuration → shared](../core/configuration.md#shared--the-share-helpers).
 
@@ -164,7 +164,7 @@ export default withNativeFederation({
 
 `shareAngularLocales(keys, opts?)` generates one shared entry per locale key (`@angular/common/locales/<key>`), published at the installed `@angular/common` version. Pass `opts.config` to override the default `{ singleton: true, strictVersion: true, requiredVersion: 'auto' }`; pass `opts.legacy: true` to use the old `.mjs` filenames if your `@angular/common` still ships them.
 
-_Since 22.2.5_ it also takes `opts.pool` and `opts.build`, which win over the same fields in `config`. Set them the way `@angular/common` is shared, so the locales join its pool and its bundle. With a different `build`, the locale lands in a second bundle and the remote publishes a second `@angular/common` record:
+It also takes `opts.pool` and `opts.build`, which win over the same fields in `config`. Set them the way `@angular/common` is shared, so the locales join its pool and its bundle. With a different `build`, the locale lands in a second bundle and the remote publishes a second `@angular/common` record:
 
 ```ts
 shared: {
@@ -179,7 +179,7 @@ See [Localization](localization.md) for the wider context.
 
 ## Version-Pinned Share Scopes
 
-_Since adapter 22.0.4 / 21.2.x._ A `shareScope` isolates shared dependencies into a named bucket, so packages are only shared between remotes that use the same scope. The `autoShareScope` helper derives that name from a dependency's declared version, letting you pin sharing to a version line without hardcoding the number:
+A `shareScope` isolates shared dependencies into a named bucket, so packages are only shared between remotes that use the same scope. The `autoShareScope` helper derives that name from a dependency's declared version, letting you pin sharing to a version line without hardcoding the number:
 
 ```ts
 import {
@@ -209,7 +209,7 @@ export default withNativeFederation({
 | `level`       | `'major' \| 'minor' \| 'patch'` | `'minor'`         | Granularity of the generated scope.         |
 | `dependency`  | `string`                        | `'@angular/core'` | The package whose version drives the scope. |
 | `prefix`      | `string`                        | `'ng'`            | Prepended to the generated name.            |
-| `projectPath` | `string`                        | workspace root | Where to start looking for `package.json`. _Since 22.3.0_ a relative path is resolved against the workspace root. |
+| `projectPath` | `string`                        | workspace root | Where to start looking for `package.json`. A relative path is resolved against the workspace root. |
 
 The `level` controls the granularity of the generated scope (given `@angular/core` is `21.1.4`):
 
@@ -268,7 +268,7 @@ export default withNativeFederation({
 });
 ```
 
-_Since 22.2.4_ the builder also has `.package(prefix, cfg?)`, which declares where a mapped library begins and ends when slashes in your workspace mark a domain rather than a package (`@shared/components/table` vs `@shared/components/collapse`). See [core configuration → Declaring mapping packages](../core/configuration.md#declaring-mapping-packages).
+The builder also has `.package(prefix, cfg?)`, which declares where a mapped library begins and ends when slashes in your workspace mark a domain rather than a package (`@shared/components/table` vs `@shared/components/collapse`). See [core configuration → Declaring mapping packages](../core/configuration.md#declaring-mapping-packages).
 
 See [core configuration → sharedMappings](../core/configuration.md#sharedmappings) for the builder methods, which `ExternalConfig` properties a mapping honours, how `includeSecondaries: { keepAll: true, resolveGlob: true }` keeps mappings nothing imports, and why only barrel imports can be shared as a mapped path.
 
@@ -309,7 +309,7 @@ export default withNativeFederation({
 });
 ```
 
-Notable defaults: `fromPackageJson()` without a base config shares every dependency as a strict singleton (`singleton`, `strictVersion`, `requiredVersion: 'auto'`) with `build: 'package'` for the per-package build mode (each external gets its own meta file — see [build modes](../core/configuration.md#build-modes-on-a-shared-entry)), `includeSecondaries.keepAll` patched onto every `@angular/*` package (see [below](#why-keepall-for-angularcore)), `denseChunking: true` to compress the `remoteEntry.json`, and [`denseExternals: true`](../core/configuration.md#feature-flags) so each package's entry points travel as one entry. `.patch()` merges into the entries `fromPackageJson` already built, so every Angular package keeps the base options and its installed version. [`strictImports`](../core/configuration.md#unresolvable-bare-imports) is spelled out as `false`; flip it to fail the build on an import nothing resolves. Configs generated before 22.3.0 pass those four options to `fromPackageJson` explicitly, and configs from before 22.2.0 spread `shareAll(...)` with an `overrides` entry; the resolved config is the same.
+Notable defaults: `fromPackageJson()` without a base config shares every dependency as a strict singleton (`singleton`, `strictVersion`, `requiredVersion: 'auto'`) with `build: 'package'` for the per-package build mode (each external gets its own meta file — see [build modes](../core/configuration.md#build-modes-on-a-shared-entry)), `includeSecondaries.keepAll` patched onto every `@angular/*` package (see [below](#why-keepall-for-angularcore)), `denseChunking: true` to compress the `remoteEntry.json`, and [`denseExternals: true`](../core/configuration.md#feature-flags) so each package's entry points travel as one entry. `.patch()` merges into the entries `fromPackageJson` already built, so every Angular package keeps the base options and its installed version. [`strictImports`](../core/configuration.md#unresolvable-bare-imports) is spelled out as `false`; flip it to fail the build on an import nothing resolves. Older generated configs pass those options explicitly or spread `shareAll(...)` with an `overrides` entry; the resolved config is the same.
 
 ### Why `keepAll` for `@angular/core`?
 

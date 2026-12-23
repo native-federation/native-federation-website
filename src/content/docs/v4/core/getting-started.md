@@ -98,7 +98,7 @@ await builder.build();
 await builder.close();
 ```
 
-> **Note:** Before 4.14.0, `init()` resolved to nothing and you called `federationBuilder.build()` and read `federationBuilder.externals` directly. Those still work but are deprecated.
+> **Deprecated:** calling `federationBuilder.build()` and reading `federationBuilder.externals` directly. Use the builder `init()` resolves to.
 
 ## 4. Serve the Output
 

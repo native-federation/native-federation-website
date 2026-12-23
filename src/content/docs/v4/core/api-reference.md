@@ -11,7 +11,7 @@ Build-time API — everything you need to drive a federation build. Everything h
 | Export | Kind | Summary |
 | --- | --- | --- |
 | `federationBuilder` | object | Its `init()` resolves to a `FederationBuilder` with `build`, `close` and the `externals` / `config` / `options` / `federationInfo` / `outputFiles` / `adapterData` accessors. The same methods and accessors on `federationBuilder` itself are deprecated. See [Build Process](build-process.md). |
-| `FederationBuilder` | type | What `federationBuilder.init()` resolves to. _Added in 4.14.0._ |
+| `FederationBuilder` | type | What `federationBuilder.init()` resolves to. |
 | `setBuildAdapter(adapter)` | function | Deprecated. Register a bundler adapter imperatively. `federationBuilder.init` calls this for you. |
 | `buildForFederation(config, options, externals, signal?)` | function | Deprecated. Full build — bundles shared externals, mapped paths and exposed modules, then writes `remoteEntry.json` and the import map. |
 | `rebuildForFederation(config, options, externals, modifiedFiles, signal?)` | function | Deprecated. Incremental rebuild. `builder.build()` dispatches to this after the first full build. |
@@ -46,7 +46,7 @@ TypeScript contracts — types only. Useful when authoring an adapter or integra
 - `ExternalConfig`, `SharedExternalsConfig`, `ShareExternalsOptions`, `ShareAllExternalsOptions`, `IncludeSecondariesOptions` — the two `Share*Options` input types accept the [object form of `requiredVersion`](sharing.md#choosing-the-emitted-range)
 - `FederationOptions`, `NormalizedFederationOptions`
 - `NFBuildAdapter`, `NFBuildAdapterOptions`, `NFBuildAdapterResult`, `NFBundleKind`, `NFAdapterInput`, `EntryPoint`, `ExternalsCacheKey`
-- `FederationInfo` (with the optional app [`version`](configuration.md#version) since 4.14.0), `SharedInfo`, `ExposesInfo`, `ChunkInfo`, `ChunkMap`, `IntegrityMap`, `OutputFile` — `ChunkMap` is the shape of an exposed module's [`chunks`](artifacts.md#exposed-module-chunks)
+- `FederationInfo` (with the optional app [`version`](configuration.md#version)), `SharedInfo`, `ExposesInfo`, `ChunkInfo`, `ChunkMap`, `IntegrityMap`, `OutputFile` — `ChunkMap` is the shape of an exposed module's [`chunks`](artifacts.md#exposed-module-chunks)
 - Deprecated: `NFBuildAdapterContext` (core never reads it), `ArtifactInfo` (only `bundleExposedAndMappings` returns it), `FederationManifest` (the orchestrator has its own type), `NFAdapterInput` (set `externals` on the adapter) and `FederationCache` (`federationBuilder` owns the cache)
 - `SkipList`, `SkipListEntry`, `SkipFn`, `PreparedSkipList`
 - `BuildNotificationOptions`, `BuildNotificationType`

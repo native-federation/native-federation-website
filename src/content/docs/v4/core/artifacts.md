@@ -26,7 +26,7 @@ The remote's public manifest. Hosts fetch it when loading a remote:
 interface FederationInfo {
   $version?: string; // manifest format marker
   name: string;
-  version?: string; // the app's own version, when the config sets `version` (4.14.0+)
+  version?: string; // the app's own version, when the config sets `version`
   exposes: ExposesInfo[];
   shared: SharedInfo[];
   chunks?: Record<string, string[]>;
@@ -85,7 +85,7 @@ Every `remoteEntry.json` is written with `$version: "v4"` as its first key. It i
 
 It is purely informational: v4 runtimes ignore it, and a manifest without the key stays valid.
 
-Don't confuse it with `version`, the app's own version, which the build writes after `name` when you set the [`version`](configuration.md#version) option. _Added in 4.14.0._
+Don't confuse it with `version`, the app's own version, which the build writes after `name` when you set the [`version`](configuration.md#version) option.
 
 ## `importmap.json`
 

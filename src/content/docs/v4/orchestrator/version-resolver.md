@@ -123,7 +123,7 @@ A served file binds its bare imports through the scope of the build that serves 
 
 ### <a id="preferring-a-dev-build-while-debugging"></a> Preferring a dev build while debugging
 
-In development, a statically served remote can win over the one you are working on, for instance on the name when both ship the same version, so a library edit never shows up. With [`devtools.preferDevBuilds`](configuration.md#devtools) on (`profile.enableDebugging` before 4.11.0, now deprecated), `initFederation` ranks a **dev** copy right after the host when it picks which copy of a version serves it: host > dev > cached > widest coverage > name. A copy is dev when its `remoteEntry.json` marks the external with `dev`, which a build in dev mode does.
+In development, a statically served remote can win over the one you are working on, for instance on the name when both ship the same version, so a library edit never shows up. With [`devtools.preferDevBuilds`](configuration.md#devtools) on, `initFederation` ranks a **dev** copy right after the host when it picks which copy of a version serves it: host > dev > cached > widest coverage > name. A copy is dev when its `remoteEntry.json` marks the external with `dev`, which a build in dev mode does.
 
 - Dev means built in dev mode, not served live: an `ng build -c development` served statically counts too. Two dev copies rank on the usual rules.
 - The rule applies to page-load init only. A runtime load (`initRemoteEntry`) and pooling keep the usual order, so a committed copy is never displaced, and the host still always wins.

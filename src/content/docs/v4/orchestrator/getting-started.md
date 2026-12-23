@@ -42,7 +42,7 @@ The simplest integration uses the pre-built `quickstart.mjs` runtime and a decla
     </script>
 
     <!-- Include the orchestrator -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/quickstart.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.12.0/quickstart.mjs"></script>
   </head>
   <body>
     <my-header></my-header>
@@ -92,7 +92,7 @@ Native DOM events are fire-and-forget: a listener attached after the event fires
     <title>My Application</title>
 
     <!-- 1. Init the registry BEFORE any consumers -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/init-registry.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.12.0/init-registry.mjs"></script>
 
     <!-- 2. Manifest -->
     <script type="application/json" id="mfe-manifest">
@@ -111,7 +111,7 @@ Native DOM events are fire-and-forget: a listener attached after the event fires
     </script>
 
     <!-- 4. The orchestrator -->
-    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.11.0/quickstart.mjs"></script>
+    <script src="https://unpkg.com/@softarc/native-federation-orchestrator@4.12.0/quickstart.mjs"></script>
   </head>
   <body>
     <my-header></my-header>
@@ -354,7 +354,7 @@ await initFederation(manifest, {
 
 The `hostRemoteEntry` is the host's own `remoteEntry.json` — the _host_ participating in federation as a first-class peer. By design, it has **precedence over every other remote entry**: for any shared dependency the host declares, the host's version is the one committed to the import map for that scope. The version resolver is bypassed entirely for those packages.
 
-Use it to **force or lock a specific version** of a dependency across the whole application — Angular, React, a design system, a shared SDK — without relying on whatever the resolver would otherwise pick from the remotes. Anything the host does _not_ declare keeps going through normal resolution. The optional `cacheTag` lets you invalidate the cached host entry after a deploy without changing its URL.
+Use it to **force or lock a specific version** of a dependency across the whole application — Angular, React, a design system, a shared SDK — without relying on whatever the resolver would otherwise pick from the remotes. Anything the host does _not_ declare keeps going through normal resolution. The optional `cacheTag` lets you invalidate the cached host entry after a deploy without changing its URL. It applies to the host entry only; to tag every remote, set [`profile.cacheTag`](configuration.md#profile).
 
 If you _don't_ want the host's versions to take precedence, just drop the `hostRemoteEntry` option and add the same `remoteEntry.json` to the manifest as a regular remote instead:
 

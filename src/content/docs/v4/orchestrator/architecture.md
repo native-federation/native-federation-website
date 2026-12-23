@@ -111,16 +111,17 @@ The optional `integrity` map (added by `@softarc/native-federation` when built w
 
 ## <a id="caches"></a> Internal caches
 
-After fetching metadata, the orchestrator keeps four caches in memory (and optionally mirrors them to `sessionStorage`/`localStorage`). Everything the resolver and the import-map builder need lives in these structures — they're accessible via `@softarc/native-federation-orchestrator/sdk` if you need to introspect. Since 4.7.0, tools that don't share the host's code can find them through [`globalThis.__NF_ORCHESTRATOR__`](configuration.md#storage-pointer).
+After fetching metadata, the orchestrator keeps four caches in memory (and optionally mirrors them to `sessionStorage`/`localStorage`). Everything the resolver and the import-map builder need lives in these structures — they're accessible via `@softarc/native-federation-orchestrator/sdk` if you need to introspect. Tools that don't share the host's code can find them through [`globalThis.__NF_ORCHESTRATOR__`](configuration.md#storage-pointer).
 
 ### Remote information cache
 
-A plain map of remote name → scope URL + exposed modules (each with the `initial` chunk files it preloads, when the build published any):
+A plain map of remote name → scope URL, the remote's own version (when its `remoteEntry.json` has one) and exposed modules (each with the `initial` chunk files it preloads, when the build published any):
 
 ```json
 {
   "shopping-cart": {
     "scopeUrl": "https://ecommerce-team.com/",
+    "version": "1.4.0",
     "exposes": [
       { "moduleName": "./CartButton", "file": "cart-button.js" },
       { "moduleName": "./CartSummary", "file": "cart-summary.js" }
@@ -130,6 +131,17 @@ A plain map of remote name → scope URL + exposed modules (each with the `initi
 ```
 
 This is what `loadRemoteModule('shopping-cart', './CartButton')` reads to compute the final URL.
+
+The host's own entry is in the cache too (stored under `__NF-HOST__` unless `hostRemoteEntry.name` is set). The build writes `version` when the federation config sets [`version`](../core/configuration.md#version). Use it to show which build of each remote a page is running:
+
+```js
+const { storage } = globalThis.__NF_ORCHESTRATOR__;
+const remotes = storage.__NATIVE_FEDERATION__.get("remotes");
+
+for (const [name, { version }] of Object.entries(remotes)) {
+  console.log(name, version ?? "unknown");
+}
+```
 
 ### Shared externals cache
 

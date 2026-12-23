@@ -4,13 +4,14 @@
 
 The `@angular-architects/native-federation:build` target is a thin wrapper around `@angular/build:application`. It runs the Native Federation build (shared bundles, exposed modules, `remoteEntry.json`), then delegates to Angular's Application Builder for the host/remote app itself. The same builder is used for both `build` and `serve`; the difference is configured by options.
 
-> **Note:** On **Angular 22+** the adapter ships under the base package `@angular-architects/native-federation` (22.x) — the names on this page assume it. On **Angular 20/21** the identical builder is published as `@angular-architects/native-federation-v4:build`; substitute the `-v4` package name throughout. See [Getting Started](getting-started.md#1-install) for the version matrix.
+> **Note:** On **Angular 22+** the adapter ships under the base package `@angular-architects/native-federation` (22.x) — the names on this page assume it. On **Angular 20/21** the identical builder is published as `@angular-architects/native-federation-v4:build`; substitute the `-v4` package name throughout. The [`:remote` builder](#the-remote-builder) is only in the base package. See [Getting Started](getting-started.md#1-install) for the version matrix.
 
 **On this page**
 
 - [The angular.json layout](#the-angularjson-layout)
 - [What the builder does](#what-the-builder-does)
 - [Builder options](#builder-options)
+- [The remote builder](#the-remote-builder)
 - [tsConfig and module resolution](#tsconfig-and-module-resolution)
 - [Native import maps](#native-import-maps)
 - [Subresource Integrity](#subresource-integrity)
@@ -97,24 +98,65 @@ Every property below comes from `src/builders/build/schema.json`:
 | `target` | `string` | — | The Angular target this builder delegates to (e.g. `mfe1:esbuild:production`, or for serve `mfe1:serve-original:development`). Required when used as a `serve` builder; for `build` it's set per `configuration`. |
 | `projectName` | `string` | — | The Angular project name. Used for the federation cache key and for default output paths. |
 | `tsConfig` | `string` | underlying target's tsconfig | A specific tsconfig used _only_ for the federation build (exposed modules + shared mappings). The schematic creates `tsconfig.federation.json` for this purpose so the federation build doesn't pick up your test types or app-only paths. It also drives esbuild's module resolution, so it must declare or extend the workspace `baseUrl`/`paths` (see [below](#tsconfig-and-module-resolution)). |
-| `federationConfigPath` | `string` | `federation.config.mjs` | Path to the project's federation config file. Point it elsewhere if your config doesn't sit next to the project or isn't named `federation.config.mjs`. _Added in 22.0.1._ |
+| `federationConfigPath` | `string` | `federation.config.mjs` | Path to the project's federation config file, relative to the folder of `tsConfig`. If the file doesn't exist, `federation.config.js` in that folder is used. |
 | `entryPoints` | `string[]` | `[<tsConfig dir>/src/main.ts]` | Entry points used to detect which dependencies are actually used. Combined with `features.ignoreUnusedDeps` in `federation.config.mjs` this drives shaking of unused shared externals. Seeded by the `init` / `update-v4` schematics; defaults to `[<sourceRoot>/main.ts]`. |
 | `dev` | `boolean` | `false` | Enables development mode for the federation build: source maps, unminified output, watch-mode SSE notifications, and (for SSR) the dev host-instance bridge that registers the federation loader inside Vite's SSR graph. Set automatically by the `development` configuration. |
 | `watch` | `boolean` | `false` | Re-runs the federation build on file changes. Set automatically when serving; useful for `ng build --watch`. |
-| `watchLinkedDeps` | `boolean` | `false` | Watch npm-linked shared libraries so rebuilding one reloads this app. Off by default because it polls the linked checkout for as long as the dev server runs. _Added in 22.1.2._ See [Developing npm-linked shared libraries](#developing-npm-linked-shared-libraries). |
+| `watchLinkedDeps` | `boolean` | `false` | Watch npm-linked shared libraries so rebuilding one reloads this app. Off by default because it polls the linked checkout for as long as the dev server runs. See [Developing npm-linked shared libraries](#developing-npm-linked-shared-libraries). |
 | `devServer` | `boolean` | _inferred from target name_ | Force the builder into dev-server mode. By default the builder serves whenever the target name contains `"serve"`; override here if your naming is unusual. |
 | `port` | `number` | `0` | Port for the dev server. `0` inherits the underlying `serve-original` target's port (which the schematic seeds with the `--port` argument). |
 | `rebuildDelay` | `number` (ms) | `2000` | Debounce window before re-running the federation build after Angular reports a change. Bursts of file saves get coalesced; in-flight rebuilds are cancelled in favour of the latest. The schematic seeds `500` for `serve` for snappy DX. |
 | `cacheExternalArtifacts` (alias `cache`) | `boolean` | `true` | Reuse the bundled external artifacts from `<cachePath>/<project>` across builds. See [core caching](../core/caching.md) for the checksum logic. |
-| `cachePath` | `string` | `node_modules/.cache/native-federation` | Folder for the federation cache, relative to the workspace root. Avoid `.angular/cache`, which Angular purges; use e.g. `.angular/nf-cache` and gitignore it. _Added in 22.2.3._ |
-| `sharedPackagesSourceMap` | `boolean` | `true` | Set to `false` to build the shared packages (and the chunks split from them) without source maps, which can save a lot of disk space with many remotes. Exposed modules and shared mappings still follow Angular's `sourceMap`, and `true` doesn't turn maps on when `sourceMap.scripts` is off. Changing it rebuilds the shared bundles once. Available on both the `:build` and `:remote` builders. _Added in 22.3.2._ |
+| `cachePath` | `string` | `node_modules/.cache/native-federation` | Folder for the federation cache, relative to the workspace root. Avoid `.angular/cache`, which Angular purges; use e.g. `.angular/nf-cache` and gitignore it. |
+| `sharedPackagesSourceMap` | `boolean` | `true` | Set to `false` to build the shared packages (and the chunks split from them) without source maps, which can save a lot of disk space with many remotes. Exposed modules and shared mappings still follow Angular's `sourceMap`, and `true` doesn't turn maps on when `sourceMap.scripts` is off. Changing it rebuilds the shared bundles once. Available on both the `:build` and `:remote` builders. |
 | `baseHref` | `string` | — | Overrides the underlying Angular target's `baseHref`. Also used by the dev server to strip the prefix from federation artifact requests. |
-| `define` | `Record<string, string>` | — | Global identifiers replaced at build time, merged over the Angular target's own `define`. Applies to the app bundle, under both `build` and `serve`, and to the exposed modules, shared mappings and shared externals, so a remote's identifiers are replaced before a host loads it. String values need their own quotes, e.g. `nx run app:build --define.BUILD_ID="\"'123'\""`. Angular's own flags (`ngDevMode`, `ngJitMode`) still win. _Added in 22.2.0._ |
+| `define` | `Record<string, string>` | — | Global identifiers replaced at build time, merged over the Angular target's own `define`. Applies to the app bundle, under both `build` and `serve`, and to the exposed modules, shared mappings and shared externals, so a remote's identifiers are replaced before a host loads it. String values need their own quotes, e.g. `nx run app:build --define.BUILD_ID="\"'123'\""`. Angular's own flags (`ngDevMode`, `ngJitMode`) still win. |
 | `outputPath` | `string` | `dist/<project>` | Output base directory. The federation artifacts land in `<outputPath>/browser/<sourceLocale?>`. |
 | `ssr` | `boolean` | `false` | Marks this build as SSR-capable. When true, externals are passed through Angular's `externalDependencies` instead of an esbuild plugin (the SSR build path doesn't run that plugin). The CLI's `server.mjs` is emitted as-is; the federation loader is registered at launch via the `node --import @angular-architects/native-federation/node-preload …` preload (prod) or the dev host-instance bridge (`ng serve`). See [SSR & Hydration](ssr.md). |
 | `esmsInitOptions` | `object` | `{ shimMode: true }` | Options injected into the `<script type="esms-options">` tag added to `index.html`. Forwarded to [es-module-shims](https://github.com/guybedford/es-module-shims). Set `{ shimMode: false }` to opt out of shim mode and use the browser's [native import maps](#native-import-maps) instead. |
 | `skipHtmlTransform` | `boolean` | `false` | Skip the `index.html` rewrite (script tags → `type="module-shim"` + `esms-options`). Useful if you template `index.html` yourself. |
 | `buildNotifications` | `object` | `{ enable: true, endpoint: '/@angular-architects/native-federation:build-notifications' }` | Server-Sent Events stream that notifies a host when a remote finishes (re)building. See [below](#dev-server--hot-reload). |
+
+## The Remote Builder
+
+> [!WARNING] **Experimental.** The `:remote` builder may change between releases. It isn't available in the `-v4` package for Angular 20/21.
+
+`@angular-architects/native-federation:remote` builds only what a host loads from a remote: the shared bundles, the exposed modules, `remoteEntry.json` and your assets. It runs no Angular application build and has no dev server, so the remote can't run standalone and you serve the output folder yourself. Use it for remotes that are only ever loaded by a host.
+
+```json
+"build-remote": {
+  "builder": "@angular-architects/native-federation:remote",
+  "options": {
+    "projectName": "mfe1",
+    "tsConfig": "projects/mfe1/tsconfig.federation.json",
+    "outputPath": "dist/mfe1-remote",
+    "assets": [{ "glob": "**/*", "input": "projects/mfe1/public" }]
+  },
+  "configurations": {
+    "development": { "dev": true, "watch": true, "optimization": false, "sourceMap": true }
+  }
+}
+```
+
+There is no Angular `target` to inherit from, so compile options such as `optimization` and `fileReplacements` go on this target directly.
+
+`projectName`, `dev`, `watch`, `watchLinkedDeps`, `rebuildDelay`, `cacheExternalArtifacts`, `cachePath` and `sharedPackagesSourceMap` work as in the [table above](#builder-options). These are specific to `:remote` or behave differently:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tsConfig` | `string` | — | **Required.** The tsconfig for the exposed modules and shared mappings. See [tsConfig and module resolution](#tsconfig-and-module-resolution). |
+| `federationConfigPath` | `string` | `federation.config.mjs` | Path to the federation config file, relative to the folder of `tsConfig`. If the file doesn't exist, `federation.config.js` in that folder is used. |
+| `entryPoints` | `string[]` | — | Fallback entry points, used only when the project has no exposes and no shared mappings. |
+| `outputPath` | `string \| { base, browser? }` | `dist/<project>` | A string writes to `<outputPath>/browser`; the object form writes to `<base>/<browser>`, and `browser: ""` writes directly into `base`. The folder is emptied when the builder starts. The default is also Angular's, so set another folder to keep the output of `build`. |
+| `assets` | `array` | — | Assets to copy, in the same shape as Angular's `assets`. |
+| `optimization` | `boolean \| object` | `true` | Same shape as Angular's `optimization`. Keys you leave out of the object form get Angular's defaults, so `{ "styles": false }` still minifies scripts. |
+| `sourceMap` | `boolean \| object` | `false` | Same shape as Angular's `sourceMap`, including `sourcesContent`. Keys you leave out of the object form get Angular's defaults, so `{ "hidden": true }` emits source maps. |
+| `define` | `Record<string, string>` | — | Global identifiers replaced at build time, in the exposed modules and shared externals. String values need their own quotes. |
+| `loader` | `Record<string, string>` | — | The esbuild loader per file extension, e.g. `{ ".svg": "text" }`: `text`, `binary`, `file`, `dataurl`, `base64` or `empty`. Applies to the exposed modules and shared externals. The URLs `file` emits are relative to the host page, so they don't load from a remote on another origin; use `dataurl` or `text` there. |
+| `conditions` | `string[]` | `module` plus `production` or `development` | Custom conditions for resolving imports inside the exposed modules and shared externals. They replace the defaults; an empty list keeps them. They don't change which entry point of a shared package is published. The default follows `optimization`, not `dev`. |
+| `polyfills` | `string[]` | `[]` | The polyfills of the host that loads this remote. They aren't bundled: listing `zone.js` makes the remote downlevel `async`/`await` for Zone.js. Leave it empty when the host is zoneless. |
+
+`stylePreprocessorOptions`, `inlineStyleLanguage`, `fileReplacements`, `preserveSymlinks` and `verbose` are accepted too, as on Angular's application builder.
 
 ## tsConfig and Module Resolution
 
@@ -126,7 +168,7 @@ Practically: the tsconfig you point `tsConfig` at must declare the workspace `ba
 
 ### One tsconfig per build context
 
-_Since 22.2.0._ The core builds shared mappings apart from the exposed modules ([Mapping bundles](../core/configuration.md#mapping-bundles)), so the federation build runs one Angular compilation per mapping bundle plus one for `mapping-or-exposed`. When the target declares its own `tsConfig`, each of those compiles against a generated tsconfig under the federation cache (`node_modules/.cache/native-federation/<project>/tsconfig/`). It `extends` your `tsConfig` and lists only that context's own entry points in `files`, so no context compiles another's code, and an edited mapping is picked up in watch mode. Your `tsconfig.federation.json` is never rewritten. Without a `tsConfig` on the target, the Angular target's own tsconfig is used as it is.
+The core builds shared mappings apart from the exposed modules ([Mapping bundles](../core/configuration.md#mapping-bundles)), so the federation build runs one Angular compilation per mapping bundle plus one for `mapping-or-exposed`. When the target declares its own `tsConfig`, each of those compiles against a generated tsconfig under the federation cache (`node_modules/.cache/native-federation/<project>/tsconfig/`). It `extends` your `tsConfig` and lists only that context's own entry points in `files`, so no context compiles another's code, and an edited mapping is picked up in watch mode. Your `tsconfig.federation.json` is never rewritten. Without a `tsConfig` on the target, the Angular target's own tsconfig is used as it is.
 
 The federation tsconfig therefore needs no `files` of its own. One that still lists them gets a one-time warning:
 
@@ -139,17 +181,13 @@ every build context compiles its own exposes and shared mappings. Remove "files"
 
 ### Shared Mappings and Synthesized Imports
 
-_Fixed in 22.1.3._ esbuild's `external` list matches a specifier as written, so it only caught imports spelled `@myorg/ui`. Angular emits a deep relative path for any reference it has to **synthesize** — a template dependency reached through an imported `NgModule`, for one — and those paths were bundled into the app next to the federated copy of the same library. Two module instances of one library is what `NG0201` reports at runtime; `providedIn: 'root'` services and pipes duplicate the same way. The duplication looked intermittent because only synthesized references were affected: a standalone component named in `imports: []` and an injected service both emit bare specifiers, and were always external.
+Angular emits a deep relative path for any reference it has to **synthesize**, for example a template dependency reached through an imported `NgModule`. Bundled as written, such an import would put a second copy of a shared library in the app, next to the federated one.
 
-The adapter now runs a resolver over relative import statements during the app build. Where the imported file sits inside a shared mapping and that mapping's entry point re-exports it under the same names, the import is rewritten onto the mapped specifier and left external. The rule itself lives in the core (`createMappingImportResolver`, see [API Reference](../core/api-reference.md#softarcnative-federationinternal)); where the entry point is readable and omits the file, the build warns and names the symbols to add to the barrel.
-
-### `File … not found in TypeScript compilation`
-
-_Fixed in 22.1.2._ Windows reports a directory under whatever drive-letter case the caller used, so the workspace root an Nx invocation inherits from the shell could differ by case alone from the one esbuild and `process.cwd()` produce. The Angular compiler plugin's emitted-file cache is keyed off the first and looked up through the second, so every exposed module reported the error above and pointed at `files` / `include` in a tsconfig that was fine — which is why a remote built from one terminal and failed from another on the same machine. The builder now re-spells the workspace root the way `fs.realpath` reports it, once per invocation, and anchors exposed entry points on that root.
+To prevent that, the adapter resolves relative imports during the app build. Where the imported file sits inside a shared mapping and that mapping's entry point re-exports it under the same names, the import is rewritten onto the mapped specifier and left external. If the entry point doesn't export the file, the build warns and names the symbols to add to the barrel. Add them: otherwise the app gets two instances of the library, which shows up at runtime as `NG0201` or as duplicated `providedIn: 'root'` services.
 
 ## Native Import Maps
 
-_Since 22.0.3._ By default the adapter runs [es-module-shims](https://github.com/guybedford/es-module-shims) in **shim mode** (`esmsInitOptions: { shimMode: true }`), which rewrites the app's script tags to `type="module-shim"`. Modern browsers now support import maps natively, so you can opt out of shim mode and let the browser resolve the import map directly:
+By default the adapter runs [es-module-shims](https://github.com/guybedford/es-module-shims) in **shim mode** (`esmsInitOptions: { shimMode: true }`), which rewrites the app's script tags to `type="module-shim"`. Modern browsers now support import maps natively, so you can opt out of shim mode and let the browser resolve the import map directly:
 
 ```json
 "options": {
@@ -170,7 +208,7 @@ Native import maps require a recent browser (Chrome/Edge 133+, Safari 18.4+, Fir
 
 ## Subresource Integrity
 
-_Since 22.0.1._ When Angular's own [`subresourceIntegrity`](https://angular.dev/reference/configs/workspace-config) option is enabled, the CLI stamps `integrity` and `crossorigin` attributes onto the `polyfills` and `main` script tags. The federation builder now preserves those attributes when it rewrites the tags for federation — only the `type` attribute is changed. This keeps SRI hashes intact for environments that require them (e.g. PCI DSS compliance).
+When Angular's own [`subresourceIntegrity`](https://angular.dev/reference/configs/workspace-config) option is enabled, the CLI stamps `integrity` and `crossorigin` attributes onto the `polyfills` and `main` script tags. The federation builder preserves those attributes when it rewrites the tags for federation — only the `type` attribute is changed. This keeps SRI hashes intact for environments that require them (e.g. PCI DSS compliance).
 
 ## Dev Server & Hot Reload
 
@@ -188,7 +226,7 @@ Because Native Federation shares such a library as an _external_, it is excluded
 Requirements:
 
 - The library is listed in the `shared` section of your `federation.config.mjs` (via `shareAll`, an explicit `shared` entry, or `sharedMappings`).
-- Its package directory under `node_modules` is a **symlink whose target lies outside `node_modules`** — what `npm link` produces. _Since 22.1.2_, see [What counts as linked](#what-counts-as-linked).
+- Its package directory under `node_modules` is a **symlink whose target lies outside `node_modules`** — what `npm link` produces. See [What counts as linked](#what-counts-as-linked).
 - The library is rebuilt on change so the symlink target actually updates (`ng build --watch` for an Angular library).
 - For the changes an ng-packagr rebuild leaves uncovered, [`watchLinkedDeps: true`](#watchlinkeddeps) on the target you are running.
 
@@ -210,7 +248,7 @@ Editing a source file in the library now rebuilds its `dist/`, and the builder r
 
 ### `watchLinkedDeps`
 
-_Since 22.1.2 (requires `@softarc/native-federation` ≥ `4.5.0`)._ Watching a linked checkout means polling it for as long as the dev server runs, so it is opt-in. Enable it on the target you serve:
+Watching a linked checkout means polling it for as long as the dev server runs, so it is opt-in. Enable it on the target you serve:
 
 ```json
 "serve": {
@@ -235,7 +273,7 @@ INFO  Detected npm-linked shared packages: @my-scope/my-lib. Set 'watchLinkedDep
 
 ### What counts as linked
 
-_Since 22.1.2._ A symlink on its own qualifies a package only where it points outside `node_modules`. Package managers that symlink by default — pnpm's default `isolated` linker, Yarn's `nodeLinker: pnpm` — make **every** dependency a symlink, which used to put the whole dependency graph on the watch list. A package is treated as a live checkout when its real path resolves outside every `node_modules` tree, which is what `npm link` produces and what a package manager's internal symlink does not.
+A symlink on its own qualifies a package only where it points outside `node_modules`. Package managers that symlink by default — pnpm's default `isolated` linker, Yarn's `nodeLinker: pnpm` — make **every** dependency a symlink. So a package is treated as a live checkout when its real path resolves outside every `node_modules` tree, which is what `npm link` produces and what a package manager's internal symlink does not.
 
 > [!WARNING] **Reach for `watchLinkedDeps`, not `preserveSymlinks`.** Angular draws the same line but wires it to `preserveSymlinks`: it ignores `**/node_modules/**` when watching the project root and skips that ignore when the flag is on, precisely so `npm link` keeps working. It has to overload one flag because its resolver decides which path esbuild sees. The adapter resolves each shared package's real path itself, so `watchLinkedDeps` governs watching and nothing else. `preserveSymlinks` changes module resolution — it is the classic route to loading two copies of a singleton like `@angular/core`, and under pnpm it makes every dependency resolve through `.pnpm`. Here it would also *shrink* the watch set, since the adapter skips any path with a `node_modules` segment and `preserveSymlinks` is exactly what makes a linked library's files report as `node_modules/@my-scope/my-lib/…` instead of their real location.
 

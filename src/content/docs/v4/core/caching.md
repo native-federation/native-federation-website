@@ -173,7 +173,7 @@ With the low-level API, adapters use the `bundlerCache` slot on `FederationCache
 
 ## Invalidation & recovery
 
-The checksum covers the packages in a bundle, their installed versions, their sharing metadata, its `chunks` setting, the feature flags and the adapter's options — so most edits that change the output invalidate the cache on their own. Since 4.14.0 a hit is also checked against the installed versions of the dependencies a shared bundle inlines, so upgrading one of those rebuilds the bundle too. Moving the workspace or reinstalling the same tree still hits.
+The checksum covers the packages in a bundle, their installed versions, their sharing metadata, its `chunks` setting, the feature flags and the adapter's options — so most edits that change the output invalidate the cache on their own. A hit is also checked against the installed versions of the dependencies a shared bundle inlines, so upgrading one of those rebuilds the bundle too. Moving the workspace or reinstalling the same tree still hits.
 
 A few cases still keep a stale hit, and need the cache folder deleted:
 

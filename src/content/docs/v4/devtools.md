@@ -30,7 +30,7 @@ To run a development build instead, see [Development & Architecture](https://git
 
 ### Where the panel finds the registry
 
-The panel finds the orchestrator's state under the default storage options, a custom `storageNamespace`, and `localStorage` / `sessionStorage` storage. From orchestrator 4.7 on it follows the [storage descriptor](orchestrator/configuration.md#storage-pointer) the orchestrator publishes on `globalThis.__NF_ORCHESTRATOR__`; on older versions it falls back to the default namespace in `window`, then `localStorage`, then `sessionStorage`. **Custom storage adapters are not supported.** A host that sets [`devtools: { enable: false }`](orchestrator/configuration.md#devtools) (orchestrator 4.11+) publishes no descriptor.
+The panel finds the orchestrator's state under the default storage options, a custom `storageNamespace`, and `localStorage` / `sessionStorage` storage. It follows the [storage descriptor](orchestrator/configuration.md#storage-pointer) the orchestrator publishes on `globalThis.__NF_ORCHESTRATOR__`; on older versions it falls back to the default namespace in `window`, then `localStorage`, then `sessionStorage`. **Custom storage adapters are not supported.** A host that sets [`devtools: { enable: false }`](orchestrator/configuration.md#devtools) publishes no descriptor.
 
 ## Four questions it answers
 

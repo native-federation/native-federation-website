@@ -79,7 +79,7 @@ const { loadRemoteModule } = await initNodeFederation(
 globalThis['__NF_HOST_SERVER_LOADER__'] = loadRemoteModule;   // read by the app (see Wiring)
 ```
 
-The host's server bundle and the remotes resolve `@angular/*`, `rxjs` and the other shared packages through the same import map, so each runs once, from the built shared bundles in `dist`. _Since 22.3.0_ the production preload passes no `hostInstances`. See [Orchestrator → Node.js / SSR](../orchestrator/node.md) for host instances.
+The host's server bundle and the remotes resolve `@angular/*`, `rxjs` and the other shared packages through the same import map, so each runs once, from the built shared bundles in `dist`. The production preload passes no `hostInstances`. See [Orchestrator → Node.js / SSR](../orchestrator/node.md) for host instances.
 
 Beyond ordering, the shipped preload also:
 
@@ -147,7 +147,7 @@ function loadRemote(remoteName: string, exposedModule: string): Promise<unknown>
 
 With native import maps ([`esmsInitOptions: { shimMode: false }`](builder.md#native-import-maps)), `@angular/ssr` adds a `<link rel="modulepreload">` for each lazy chunk of the rendered route. The browser links those modules as soon as it reads the tags, before `initFederation` has added the import map, so a chunk that imports a shared package fails with `Failed to resolve module specifier "@angular/core"` and the app doesn't boot (seen in Chromium).
 
-_Since 22.3.0_ the adapter's `./ssr` entry exports `rewriteModulePreloads`. Run every response through it in `server.ts`:
+The adapter's `./ssr` entry exports `rewriteModulePreloads`. Run every response through it in `server.ts`:
 
 ```ts
 import { rewriteModulePreloads } from '@angular-architects/native-federation/ssr';

@@ -33,7 +33,7 @@ Initializes a project for Native Federation. `ng add` and `ng g …:init` both r
 | `--project` | `string` | Project name from `angular.json`. Falls back to the workspace's `defaultProject`, then to the first project. |
 | `--port` | `number` | Dev server port. Defaults to `4200`. Also used as the SSR port for hosts. |
 | `--type` | `'host' \| 'dynamic-host' \| 'remote'` | Defaults to `remote`. Determines the shape of the generated `main.ts`. |
-| `--webcomponent` | `boolean` | Defaults to `false`. Bootstraps the project as a custom element instead of a regular Angular application. `--type remote` only. _Since 22.1.3_ — see [below](#--webcomponent). |
+| `--webcomponent` | `boolean` | Defaults to `false`. Bootstraps the project as a custom element instead of a regular Angular application. `--type remote` only. See [below](#--webcomponent). |
 
 ### What it changes
 
@@ -48,7 +48,7 @@ Initializes a project for Native Federation. `ng add` and `ng g …:init` both r
 
    `initFederation` is imported from `@angular-architects/native-federation`, whose wrapper supplies the shim import map, logger and storage — so the generated call stays down to `initFederation(<arg>, { hostRemoteEntry: { url: './remoteEntry.json' } })`. See [Runtime](runtime.md).
 
-   _Since 22.1.3_ the split follows what `main.ts` actually contains, so your edits survive a second run — see [Re-running init](#re-running-init).
+   The split follows what `main.ts` actually contains, so your edits survive a second run — see [Re-running init](#re-running-init).
 
 6. **SSR.** If the project has SSR enabled (`build.options.ssr.entry` is set), the schematic sets `ssr: true` on the federation `build` target, adds `app.use(cors())` to the generated `server.ts`, switches `RenderMode.Prerender` → `RenderMode.Server` in `app.routes.server.ts`, and forces `security.allowedHosts: ['localhost']` on the `esbuild` target. It does **not** split `main.server.ts`, emit an `fstart.mjs`, or add `@softarc/native-federation-node` — on v4 the server-side loader is registered at launch by the `node --import @angular-architects/native-federation/node-preload …` preload, which wires the orchestrator's [`/node` entry](../orchestrator/node.md). You still set the prod start command to use the preload yourself. See [SSR & Hydration](ssr.md).
 7. **federation.manifest.json.** For dynamic hosts, generates a manifest file. It lives in `public/federation.manifest.json` if the project has a `public/` folder, else `src/assets/federation.manifest.json`.
@@ -56,7 +56,7 @@ Initializes a project for Native Federation. `ng add` and `ng g …:init` both r
 
 ### Re-running `init`
 
-_Since 22.1.3._ `init` decides what to write from what `main.ts` contains, rather than from whether `bootstrap.ts` happens to exist, so a second run is safe:
+`init` decides what to write from what `main.ts` contains, rather than from whether `bootstrap.ts` happens to exist, so a second run is safe:
 
 - **`main.ts` already calls `initFederation`** — it is left exactly as it is, so anything you changed about the call (a `shimMode: false`, an adjusted `hostRemoteEntry`, remotes added by hand) survives. Only a missing `bootstrap.ts` is regenerated, from a fresh `bootstrapApplication` scaffold built on the project's root component. A `host` bakes its remote map into `main.ts`, so a re-run there reports that the map was left as it was.
 - **`main.ts` holds your bootstrap and `bootstrap.ts` is free** — the first-run path: the contents move across and `main.ts` becomes the federation stub.
@@ -66,7 +66,7 @@ The root component is probed as `app/app.ts` (Angular 20+, class `App`) or `app/
 
 ### `--webcomponent`
 
-_Since 22.1.3._ A remote that its host consumes as a custom element rather than as a lazy Angular route needs a different bootstrap. Pass the flag and `init` generates it:
+A remote that its host consumes as a custom element rather than as a lazy Angular route needs a different bootstrap. Pass the flag and `init` generates it:
 
 ```bash
 ng g @angular-architects/native-federation:init \
@@ -136,7 +136,7 @@ The schematic is enough on its own — you do **not** need to set `"type": "modu
 
 ## update22-2
 
-_Since 22.2.0._ Runs automatically when `ng update @angular-architects/native-federation` crosses 22.2.0. It removes `files` from every project's `tsconfig.federation.json`, which the builder now [supplies per build context](builder.md#one-tsconfig-per-build-context). The file is edited in place, so its comments and formatting survive, and other tsconfigs are left alone. A `tsconfig.federation.json` that isn't valid JSON is skipped with a warning to remove `files` by hand.
+Runs automatically when `ng update @angular-architects/native-federation` crosses 22.2.0. It removes `files` from every project's `tsconfig.federation.json`, which the builder now [supplies per build context](builder.md#one-tsconfig-per-build-context). The file is edited in place, so its comments and formatting survive, and other tsconfigs are left alone. A `tsconfig.federation.json` that isn't valid JSON is skipped with a warning to remove `files` by hand.
 
 To run it on its own:
 
