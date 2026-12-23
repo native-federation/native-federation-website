@@ -272,6 +272,35 @@ See [Dynamic init](version-resolver.md#dynamic-init) for the rules and constrain
 | [`logger`, `logLevel`](configuration.md#logging) | Nothing is logged | `consoleLogger` with `'warn'` shows what was skipped. A custom logger connects the orchestrator to Sentry, Bugsnag or your own telemetry. |
 | [`hostRemoteEntry`](configuration.md#host) | Off | Makes the host's own shared versions win over every remote's: use it to lock Angular, React or a design system across the page. |
 
+All four together, for a host whose pages reload on navigation:
+
+```ts
+import 'es-module-shims';
+import { initFederation } from '@softarc/native-federation-orchestrator';
+import {
+  consoleLogger,
+  sessionStorageEntry,
+  useShimImportMap,
+} from '@softarc/native-federation-orchestrator/options';
+
+const { loadRemoteModule } = await initFederation('/federation.manifest.json', {
+  // The host's own shared packages win over those of the remotes.
+  hostRemoteEntry: { url: './remoteEntry.json' },
+
+  // Keep the resolved versions while the user moves between pages.
+  storage: sessionStorageEntry,
+  // Fetch every remoteEntry.json again on a page load, so a remote redeployed at the same URL is picked up.
+  profile: { overrideCachedRemotesIfURLMatches: true },
+
+  ...useShimImportMap({ shimMode: true }),
+
+  logger: consoleLogger,
+  logLevel: 'warn',
+});
+```
+
+Leave out `hostRemoteEntry` if the host has no federation build of its own. Leave out `profile` if every deploy of a remote gets its own URL: then the stored entries save a request per remote. See [Remote cache override behavior](version-resolver.md#remote-cache-override-behavior).
+
 ## Releasing a remote
 
 1. Upload the hashed files first and `remoteEntry.json` last.

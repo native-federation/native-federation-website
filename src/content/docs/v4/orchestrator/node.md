@@ -57,7 +57,26 @@ await initNodeFederation(
 );
 ```
 
-The manifest, its entries and the host entry can be pinned to an SRI hash the same way as in the browser, with a path in place of a URL where you like. The loader does not check modules against the hashes in `remoteEntry.json`. See [Security — Pinning `remoteEntry.json` and `manifest.json`](security.md#pinning-remoteentryjson-and-manifestjson).
+The manifest, its entries and the host entry can be pinned to an SRI hash the same way as in the browser, with a path in place of a URL where you like:
+
+```js
+await initNodeFederation(
+  {
+    'team/remote-a': {
+      url: 'https://cdn.example.com/remote-a/remoteEntry.json',
+      integrity: 'sha384-…',
+    },
+  },
+  {
+    hostRemoteEntry: {
+      url: './dist/browser/remoteEntry.json',
+      integrity: 'sha384-…',
+    },
+  }
+);
+```
+
+If the manifest is a file or URL instead of an object, pin the manifest itself with `manifestIntegrity: 'sha384-…'`. The loader does not check modules against the hashes in `remoteEntry.json`. See [Security — Pinning `remoteEntry.json` and `manifest.json`](security.md#pinning-remoteentryjson-and-manifestjson).
 
 ## API
 

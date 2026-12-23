@@ -218,7 +218,20 @@ See [Downsides of treeshaking shared packages](#downsides-of-treeshaking-shared-
 
 ## Skipping Dependencies
 
-Use the top-level `skip` option to opt out of sharing specific entries — including mapped paths from your `tsconfig`. A skipped package is still bundled into the micro-frontend or its shared externals; it just isn't extracted into a shared bundle. An entry is a string, a regular expression or a predicate. See [core configuration → skip](configuration.md#skip).
+Use the top-level `skip` option to opt out of sharing specific entries — including mapped paths from your `tsconfig`. A skipped package is still bundled into the micro-frontend or its shared externals; it just isn't extracted into a shared bundle. An entry is a string, a regular expression or a predicate:
+
+```js
+export default withNativeFederation({
+  skip: [
+    "rxjs/testing", // only this entry point
+    /^@org\/internal-/, // every package that starts with this
+    (name) => name.startsWith("@angular/cdk"), // the package and all its entry points
+  ],
+  shared: fromPackageJson(),
+});
+```
+
+See [core configuration → skip](configuration.md#skip) for how each form matches.
 
 ## Pseudo-treeshaking via deep imports
 

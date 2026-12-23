@@ -90,6 +90,8 @@ export default withNativeFederation({
 The generated remote config at `projects/mfe1/federation.config.mjs` is the same, plus an `exposes` block:
 
 ```js
+import { withNativeFederation, fromPackageJson } from '@angular-architects/native-federation/config';
+
 export default withNativeFederation({
   name: 'mfe1',
 
@@ -97,7 +99,22 @@ export default withNativeFederation({
     './Component': './projects/mfe1/src/app/app.component.ts',
   },
 
-  // shared, skip and features as in the host
+  shared: fromPackageJson()
+    .patch(['@angular/*'], { includeSecondaries: { keepAll: true } }),
+
+  skip: [
+    'rxjs/ajax',
+    'rxjs/fetch',
+    'rxjs/testing',
+    'rxjs/webSocket',
+    // Add further packages you don't need at runtime
+  ],
+
+  features: {
+    denseChunking: true,
+    denseExternals: true,
+    strictImports: false,
+  },
 });
 ```
 
