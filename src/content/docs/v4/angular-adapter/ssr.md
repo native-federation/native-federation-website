@@ -185,8 +185,6 @@ A federated **`loadChildren`** callback cannot be resolved during that build-tim
 
 A `loadComponent` path is registered statically (its callback isn't invoked at build time), so both `/todos` and `/todos/:id` land in the manifest and server-render on direct request. The remote owns the **components**; the host owns the **route shape**; `:id` binds to the detail component via `withComponentInputBinding()`. **Trade-off:** adding a nested child later requires a host change.
 
-> **Long-term alternative (not yet shipped).** Keep the federated `loadChildren` (remote owns its routes) and make the child routes visible to the build via a **manifest merge**: each remote already emits its own `angular-app-manifest.mjs`; a post-build step reads it, prefixes the routes (`/` → `/todos`, `/*` → `/todos/*`), and merges them into the host manifest — avoiding both hooking Angular's route extraction and executing remote code at build time. This belongs upstream in the adapter.
-
 ## <a id="boot-order"></a> Boot order
 
 The host's federation init **fetches each remote's `remoteEntry.json` over HTTP once, at start-up, and never re-fetches**. Therefore **remotes must be listening before the host boots.** If the host starts first it can't reach the remotes, those remotes are skipped (`strictRemoteEntry` defaults to `false`), and their regions render empty **for the lifetime of the host process**, until it is restarted.

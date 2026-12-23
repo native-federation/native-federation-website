@@ -43,7 +43,7 @@ bootstrapApplication(App, appConfig).catch((err) =>
 
 The dynamic `import('./bootstrap')` is recommended: it forces the bundler to put your Angular code in a separate chunk that's only loaded once the import map is live.
 
-The first argument is whatever `--type` implies — the manifest path for a `dynamic-host`, an inline remote map for a `host`, `{}` for a `remote`. The manifest path is emitted **relative** (`federation.manifest.json` next to `index.html`, or `assets/federation.manifest.json` for projects without a `public/` folder), so it survives a sub-path deploy.
+The first argument is whatever `--type` implies — the manifest path for a `dynamic-host`, an inline remote map for a `host`, `{}` for a `remote`. The manifest path is relative, so it survives a [sub-path deploy](#the-federation-manifest).
 
 ## initFederation
 
@@ -304,7 +304,7 @@ initRemoteEntry(
 
 > **Note:** A failing `initRemoteEntry` does **not** reject by default: the orchestrator logs `Failed to initialize remote entry, continuing anyway` and the error only surfaces at the subsequent `loadRemoteModule`. Set `strict: { strictRemoteEntry: true }` to have registration failures reject instead — see [Configuration → Modes](../orchestrator/configuration.md#modes).
 
-> **Note:** A late remote appends a second import map to the DOM. Shim mode (`useShimImportMap`, the adapter's default) handles that everywhere; with `shimMode: false`, `initRemoteEntry` needs a browser that supports multiple import maps (Chrome/Edge 133+, Safari 18.4+). See [Configuration → Import-map implementation](../orchestrator/configuration.md#import-map).
+> **Note:** A late remote appends a second import map to the DOM. Shim mode (`useShimImportMap`, the adapter's default) handles that everywhere; with `shimMode: false`, `initRemoteEntry` needs a browser that supports multiple import maps (Chrome/Edge 133+, Safari 18.4+, Firefox 162+). See [Configuration → Import-map implementation](../orchestrator/configuration.md#import-map).
 
 In a lazy route, that turns "init the remote" and "load the component" into a single `loadComponent`:
 
