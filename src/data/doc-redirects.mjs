@@ -21,6 +21,13 @@ const ORCHESTRATOR_V3_REMOVED = [
 	'version-resolver',
 ];
 
+// Pages that exist only in v3 now, with the page that replaces them in v4.
+const V4_REMOVED = {
+	'ssr-hydration': '/docs/v4/angular-adapter/ssr/',
+	'component-libs': '/docs/v4/angular-adapter/',
+	documentation: '/resources/',
+};
+
 function docIds(version) {
 	const root = path.join(CONTENT_BASE, version);
 	const ids = [];
@@ -50,6 +57,10 @@ export function docRedirects() {
 	// were verbatim copies of the v4 ones, so send them there.
 	for (const page of ORCHESTRATOR_V3_REMOVED) {
 		redirects[`/docs/v3/orchestrator/${page}`] = `/docs/v4/orchestrator/${page}/`;
+	}
+	for (const [page, target] of Object.entries(V4_REMOVED)) {
+		redirects[`/docs/${page}`] = target;
+		redirects[`/docs/v4/${page}`] = target;
 	}
 	return redirects;
 }

@@ -52,6 +52,7 @@ The adapter follows Angular's major versions: `22.0.x` targets Angular 22.0.x, `
 ## Example repositories
 
 - [Explore all of our examples](https://github.com/native-federation/playground)
+- [Compatibility tests with popular Angular UI libraries](https://github.com/manfredsteyer/nf-test)
 
 ## Prerequisites
 

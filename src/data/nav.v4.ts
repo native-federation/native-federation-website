@@ -83,9 +83,7 @@ export const navV4: NavSection[] = [
 	{
 		section: 'Guides',
 		items: [
-			{ label: 'SSR & Hydration', id: 'ssr-hydration' },
 			{ label: 'Native & Module Federation', id: 'native-and-module-federation' },
-			{ label: 'Component Libs', id: 'component-libs' },
 		],
 	},
 	{
@@ -107,7 +105,6 @@ export const navV4: NavSection[] = [
 	{
 		section: 'Reference',
 		items: [
-			{ label: 'Blog Series', id: 'documentation' },
 			{ label: 'Architecture Workshop', id: 'workshop' },
 			{ label: 'Troubleshooting', id: 'faq' },
 		],
