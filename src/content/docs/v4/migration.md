@@ -31,8 +31,8 @@ Native Federation 4 is fully ESM — both the config file and the emitted artifa
     // Your dependencies
   },
   "devDependencies": {
-    "@softarc/native-federation": "~4.3.0",
-    "@softarc/native-federation-orchestrator": "^4.5.0",
+    "@softarc/native-federation": "~4.14.0",
+    "@softarc/native-federation-orchestrator": "^4.12.0",
   },
 }
 ```
@@ -114,7 +114,7 @@ export default withNativeFederation({
 The [Orchestrator](orchestrator/index.md) — `@softarc/native-federation-orchestrator` — is **stable** and is the browser runtime for v4 hosts; the classic `@softarc/native-federation-runtime` it replaces is deprecated and no longer maintained. It speaks the same `remoteEntry.json` contract, so remotes built by the Core work unchanged. On top of that it adds:
 
 - Semver-range resolution when remotes disagree on a shared version.
-- Persistent caching of `remoteEntry.json` in `localStorage` or `sessionStorage`.
+- Optional persistent caching of `remoteEntry.json` in `localStorage` or `sessionStorage`.
 - A pluggable logger, storage backend and import-map shim configuration.
 
 Switching is an install + import change on the host; the emitted artifacts stay the same. The exact host bootstrap code depends on your framework — see the [Orchestrator overview](orchestrator/index.md) for configuration options, or [Angular Adapter -> Runtime](angular-adapter/runtime.md) for the Angular-specific bootstrap.

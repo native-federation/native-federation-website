@@ -6,7 +6,7 @@ Shared dependencies are the mechanism that lets hosts and remotes load the same 
 
 ## `fromPackageJson` (recommended)
 
-`fromPackageJson` is the recommended way to share your dependencies. It shares **all** dependencies found in your `package.json` and returns a small fluent builder so you can fine-tune the result. Called without arguments, it shares every dependency as a strict singleton, each in a bundle of its own:
+`fromPackageJson` is the recommended way to share your dependencies. It shares every package under `dependencies` in your `package.json` (not `devDependencies` or `peerDependencies`) and returns a small fluent builder so you can fine-tune the result. Called without arguments, it shares every dependency as a strict singleton, each in a bundle of its own:
 
 ```js
 import {
@@ -79,58 +79,28 @@ Pass the builder itself to `shared`; `withNativeFederation` resolves it for you.
 
 By default the `package.json` is looked up from the build's `packageJson` option, or else from the workspace root, walking up. You can point at a different one by passing its path as the second argument: `fromPackageJson(baseCfg, projectPath)`. A relative `projectPath` is resolved against the [`workspaceRoot`](build-process.md#the-federationoptions-object), not the directory the build starts in; the same holds for `shareAll` and `share`.
 
-## Alternative: the `shareAll` helper
+## Deprecated: `shareAll` and `share`
 
-> **Deprecated:** Pass `fromPackageJson(cfg)` as `shared` instead: `.skip()` replaces its `skipList` and `.override()` its `overrides`.
+> **Deprecated:** Use `fromPackageJson`.
 
-`shareAll` is the older, object-spread style alternative to `fromPackageJson`. It also shares _every_ production dependency declared in your `package.json`, but instead of a fluent builder it returns a plain object that you spread into `shared`. Pass a single options object — these options are applied to every discovered dependency:
-
-```js
-import {
-  withNativeFederation,
-  shareAll,
-} from "@softarc/native-federation/config";
-
-export default withNativeFederation({
-  name: "host",
-  shared: {
-    ...shareAll({
-      singleton: true,
-      strictVersion: true,
-      requiredVersion: "auto",
-      includeSecondaries: false,
-    }),
-  },
-});
-```
-
-### Per-Package Overrides
-
-`shareAll` accepts an `overrides` option to deviate from the defaults for specific packages:
+`shareAll(cfg, { skipList, overrides })` shares the same dependencies and returns a plain object that you spread into `shared`. To replace it, pass the same `cfg` to `fromPackageJson` and turn its options into builder calls:
 
 ```js
-...shareAll(
-  { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-  {
-    overrides: {
-      'package-a/themes/xyz': {
-        singleton: true,
-        strictVersion: true,
-        requiredVersion: 'auto',
-        includeSecondaries: { skip: '@package-a/themes/xyz/*' },
-        build: 'package',
-      },
-      'package-b': {
-        singleton: false,
-        strictVersion: true,
-        requiredVersion: 'auto',
-        includeSecondaries: { skip: 'package-b/icons/*' },
-        build: 'package',
-      },
-    },
-  }
-)
+// Before
+shared: {
+  ...shareAll(cfg, {
+    skipList: [...DEFAULT_SKIP_LIST, "my-lib"],
+    overrides: { "package-b": { singleton: false, requiredVersion: "auto", build: "package" } },
+  }),
+},
+
+// After
+shared: fromPackageJson(cfg)
+  .skip(["my-lib"])
+  .override({ "package-b": { singleton: false, requiredVersion: "auto", build: "package" } }),
 ```
+
+A `skipList` replaces the [default skip list](configuration.md#the-default-skip-list), while `.skip()` adds to it, so drop the spread. The packages you listed in `share({ ... })` go into `.override()`; add `.only()` when nothing else should be shared, as below.
 
 ## Hand-picking packages
 
@@ -148,8 +118,6 @@ shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion:
     },
   }),
 ```
-
-This replaces the `share` helper, which is deprecated.
 
 ## Per-Package Options
 
@@ -250,34 +218,7 @@ See [Downsides of treeshaking shared packages](#downsides-of-treeshaking-shared-
 
 ## Skipping Dependencies
 
-> **Note:** **"Skip" is not the same as "don't load".** A skipped package is _not_ excluded from the micro-frontend — otherwise the app couldn't run on its own. Skip only prevents the package from being _extracted into a shared bundle_. The package itself is still inlined into the micro-frontend or its shared externals.
-
-Use the top-level `skip` option to opt out of sharing specific entries — including mapped paths from your `tsconfig`:
-
-```js
-export default withNativeFederation({
-  skip: [
-    "rxjs/ajax",
-    "rxjs/fetch",
-    "rxjs/testing",
-    "rxjs/webSocket",
-    /^@org\/internal-/,
-  ],
-  shared: fromPackageJson({
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: "auto",
-  }),
-});
-```
-
-Entries accept three forms — matched against the full package name including any secondary entry point:
-
-- `string` — exact match (e.g. `'rxjs/testing'` skips only that secondary; to skip an entire package and its secondaries use a function or regexp).
-- `RegExp` — tested with `.test(name)`.
-- `(name: string) => boolean` — a predicate, useful for prefix matches like `(pkg) => pkg.startsWith('@angular/cdk')`.
-
-The skip list you provide is merged with [`DEFAULT_SKIP_LIST`](configuration.md#the-default-skip-list), which already excludes the Native Federation packages themselves, `es-module-shims`, `tslib/` and everything under `@types/`.
+Use the top-level `skip` option to opt out of sharing specific entries — including mapped paths from your `tsconfig`. A skipped package is still bundled into the micro-frontend or its shared externals; it just isn't extracted into a shared bundle. An entry is a string, a regular expression or a predicate. See [core configuration → skip](configuration.md#skip).
 
 ## Pseudo-treeshaking via deep imports
 
@@ -298,70 +239,19 @@ Pair this with `includeSecondaries: { resolveGlob: true }` and `ignoreUnusedDeps
 
 Imagine two remotes, each sharing `@angular/core`: `mfe1` on `21.0.2` and `mfe2` on `21.0.1`. The orchestrator picks `mfe1`'s build to serve `@angular/core`. But if `mfe1` never imports `@angular/core/rxjs-interop`, that secondary is pruned from its `remoteEntry.json`, while `mfe2` does import it. The orchestrator never serves one package from two builds, so `mfe2` runs the whole of `@angular/core` from its own build — coherent, but a second Angular instance on the page, and an extra download. Rendering `mfe2`'s components inside the host's tree then fails with `NG0203` (see [One build per package](../orchestrator/version-resolver.md#one-build-per-package)).
 
-Use `keepAll: true` on such packages to publish _all_ their secondaries, regardless of which ones the entry points touch:
-
-```js
-shared: fromPackageJson(base).patch(["@angular/core"], { includeSecondaries: { keepAll: true } }),
-```
-
-The package itself still has to be reached from an entry point — `keepAll` covers the spread across a package's entry points, and [`ignoreUnusedDeps: false`](configuration.md#feature-flags) covers a package nothing imports at all.
+Use [`keepAll: true`](#-keepall-true---opt-out-of-unused-dep-removal) on such packages to publish _all_ their secondaries, regardless of which ones the entry points touch.
 
 As a rule of thumb, opt into `keepAll` for tightly-coupled framework packages (Angular, React ecosystems, your own design system) and leave it off for utility libraries where secondaries are genuinely independent.
 
 ## Code-Splitting
 
-By default, large shared libraries are split into chunks that load on demand. Control this at two levels:
-
-### Global
-
-```js
-export default withNativeFederation({
-  chunks: false, // disable code-splitting for every shared entry
-  shared: fromPackageJson({
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: "auto",
-  }),
-});
-```
-
-### Per-Package
-
-```js
-export default withNativeFederation({
-  shared: fromPackageJson({ singleton: true, strictVersion: true, requiredVersion: "auto" })
-    .patch(["large-lib"], {
-      chunks: false,
-      build: "package", // required for per-package chunk settings to take effect
-    }),
-});
-```
-
-> **Note:** Per-package `chunks` settings are only honored when `build` is set to `'package'` (or `'separate'` or `'pool'`). `'default'` externals share one build step that uses the top-level `chunks`, so a different value on one of them logs a warning and is dropped. Shared mappings take `chunks` as well — see [Mapping bundles](configuration.md#mapping-bundles).
-
-### Dense Chunking
-
-Enable `features.denseChunking` to group chunks by bundle name in `remoteEntry.json`. Each shared entry then references its chunk bundle by name rather than listing every chunk individually, producing a smaller and more cache-friendly manifest:
-
-```js
-features: {
-  denseChunking: true;
-}
-```
+By default, large shared libraries are split into chunks that load on demand. Set `chunks: false` at the top level to turn that off for every shared entry, or on one package that has a bundle of its own (`build: 'package'`, `'separate'` or `'pool'`). See [chunks](configuration.md#chunks). [`features.denseChunking`](configuration.md#feature-flags) makes `remoteEntry.json` smaller by listing chunks per bundle.
 
 ### Dense Externals
 
-The `denseExternals` feature flag reshapes the `shared` array in `remoteEntry.json` so that all entrypoints of a shared external — its primary import plus every secondary and shared mapping — are grouped under a single object:
-
-```js
-features: {
-  denseExternals: true;
-}
-```
+Set `features.denseExternals: true` to reshape the `shared` array in `remoteEntry.json`: all entrypoints of a shared external — its primary import plus every secondary and shared mapping — are grouped under a single object.
 
 When enabled, instead of one flat entry per entrypoint, each package becomes one object whose `entries` map keys the full import name to its output file (e.g. `{ "@angular/common": "…", "@angular/common/http": "…" }`). Entrypoints are grouped only when all their metadata matches — everything except the output file and the `dev` hint, so `singleton`, `strictVersion`, `requiredVersion`, `version`, `shareScope`, `pool` and `bundle` included. `importmap.json` is unaffected.
-
-> **Note:** The array is uniformly dense — bundler chunks (`@nf-internal/chunk-…`) are emitted in the same `entries` shape, so a consumer only has to handle one entry shape. A chunk is never grouped with anything: it gets its own single-key `entries` map.
 
 The flag is opt-in and fully backward compatible: the runtime auto-detects each entry by shape, so both old and new `remoteEntry.json` load. It is orthogonal to `denseChunking` — the two can be combined. See [Build Artifacts](artifacts.md#dense-externals) for the resulting `remoteEntry.json` shape.
 
@@ -376,7 +266,7 @@ shared: fromPackageJson(base).patch(["@my-org/charts"], { preload: true, build: 
 Once one entry point of a package sets it, every entry point of that package does. The package brings every chunk of the bundle it is built in, which has two costs the build warns about:
 
 - In the combined shared bundle (`build: 'default'`) or a [pool bundle](configuration.md#building-a-pool-in-one-bundle) that is the chunks of every package in it, so give a preloaded package `build: 'package'`.
-- Without [`features.denseChunking`](#dense-chunking) there is no list per bundle, so only its entry files are preloaded.
+- Without [`features.denseChunking`](configuration.md#feature-flags) there is no list per bundle, so only its entry files are preloaded.
 
 A bundle's list also holds the chunks the package loads lazily, so a library that splits languages, themes or diagrams into lazy chunks preloads all of them.
 
@@ -423,23 +313,6 @@ features: {
 
 ## Shared mappings
 
-Monorepo-internal libraries mapped through your `tsconfig` `paths` are shared too, and they accept per-mapping configuration with the same vocabulary as this page: `singleton`, `strictVersion`, `requiredVersion`, `version`, `shareScope`, `pool` and `includeSecondaries`.
-
-```js
-sharedMappings: [
-  '@my-org/auth-lib',
-  [['@my-org/ui/*'], { singleton: false }],
-],
-```
-
-`requiredVersion` takes the same [object form](#choosing-the-emitted-range) as a shared package, so a mapping can follow its library's version and still choose the range:
-
-```js
-sharedMappings: [[['@my-org/ui/*'], { requiredVersion: { range: '^' } }]],
-```
+Monorepo-internal libraries mapped through your `tsconfig` `paths` are shared too, and they accept per-mapping configuration with the same vocabulary as this page. See [sharedMappings](configuration.md#sharedmappings) for the options, the `mappingsFromWorkspace` builder, bundling, naming and the barrel-import rule.
 
 A mapped path defaults to `~<version>`, which keeps a remote off a version it wasn't built against; that default also holds for an object that names no `range`. The price is a second instance: if remotes deploy separately, a minor bump, or any bump above the version the host ships, gives the bumped remote or its neighbours their own copy. Redeploy every app that shares a stateful library together, or set `strictVersion: false` to always keep one copy, possibly an older one. An older copy breaks a remote that imports a newer export. The `~` default is the one place mappings differ from a shared package.
-
-Give a mapping an npm-style name (`package` or `@company/package`, lowercase); any other name warns, unless a [declared mapping package](configuration.md#declaring-mapping-packages) covers it. Mapped paths are read from the tsconfig the build compiles with — see [sharedMappings](configuration.md#sharedmappings).
-
-A mapping also honours `build`: by default every mapping lands in one bundle, and `build: 'separate'` or `build: 'package'` gives it a bundle of its own, and `chunks` applies to the bundle the mapping lands in (see [Mapping bundles](configuration.md#mapping-bundles)). A mapping's package comes from its name unless you [declare the packages](configuration.md#declaring-mapping-packages) yourself. See [sharedMappings](configuration.md#sharedmappings) for the builder (`mappingsFromWorkspace`), the `keepAll` / `resolveGlob` interaction with `ignoreUnusedDeps`, and the barrel-import rule.

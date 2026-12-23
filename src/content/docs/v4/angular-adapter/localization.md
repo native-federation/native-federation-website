@@ -19,11 +19,9 @@ export default withNativeFederation({
 
 The core scans your entry points and only ships the locale files you actually import — no manual list, no surprises. New v4 projects get this enabled by default.
 
-How does it work? With `ignoreUnusedDeps` off, `withNativeFederation` in the Angular adapter strips the `@angular/common/locales/*` entries from the _shared_ map, except the ones you list with `shareAngularLocales`. With the flag on, locale entries are kept and the unused-deps shaking does the right thing on a per-entry basis.
-
 ## Fallback: `shareAngularLocales`
 
-Before v20.0.6, or any time you can't enable `ignoreUnusedDeps`, declare the locales explicitly:
+If you can't enable `ignoreUnusedDeps`, declare the locales explicitly:
 
 ```ts
 import {
@@ -41,7 +39,7 @@ export default withNativeFederation({
 });
 ```
 
-`shareAngularLocales` generates one shared entry per locale, published at the installed `@angular/common` version.
+`shareAngularLocales` generates one shared entry per locale (`@angular/common/locales/<key>`), published at the installed `@angular/common` version.
 
 ### Options
 
@@ -57,20 +55,19 @@ shareAngularLocales(keys: string[], opts?: {
 - **`keys`** — locale codes to share. Anything available under `@angular/common/locales`.
 - **`opts.config`** — overrides the per-entry shared config. Defaults to `{ singleton: true, strictVersion: true, requiredVersion: 'auto' }`.
 - **`opts.legacy`** — use the old `.mjs` filenames instead of `.js`. Only relevant for older `@angular/common` versions.
-- **`opts.pool`**, **`opts.build`** — Win over the same fields in `config`. Match how `@angular/common` is shared, or the locales end up in a second bundle and a second `@angular/common` record. See [Angular Config → shareAngularLocales](configuration.md#shareangularlocales--locale-handling).
+- **`opts.pool`**, **`opts.build`** — win over the same fields in `config`. Set them the way `@angular/common` is shared, so the locales join its pool and its bundle. With a different `build`, the locale lands in a second bundle and the remote publishes a second `@angular/common` record:
 
-## Automatic Shell Reloading
+```ts
+shared: {
+  ...shareAll({ singleton: true, strictVersion: true, requiredVersion: 'auto', build: 'package' }),
+  ...shareAngularLocales(['en', 'de', 'fr'], { build: 'package' }),
+},
+```
 
-The federation dev server pushes Server-Sent Events when a remote finishes (re)building, so the shell can refresh without a manual page reload. See the [Builder → Dev Server](builder.md#dev-server--hot-reload) section for the wiring, and the article below for the full pattern:
-
-### Fixing DX Friction: Automatic Shell Reloading
-
-How to subscribe to the federation build-notification stream and trigger a host reload whenever a remote rebuilds.
-
-[Read the Article](https://www.angulararchitects.io/en/blog/fixing-dx-friction-automatic-shell-reloading-in-native-federation/)
+When `@angular/common` is in a [pool](../orchestrator/pooling.md), pass the same label as `pool`.
 
 ## Related
 
 - [I18N](i18n.md) — Angular's `i18n` + translation pipeline integration.
-- [Angular Config → shareAngularLocales](configuration.md#shareangularlocales--locale-handling).
+- [Builder → Dev server](builder.md#dev-server--hot-reload) — reload the shell automatically when a remote rebuilds.
 - [Core configuration → features](../core/configuration.md#feature-flags) — the canonical reference for `ignoreUnusedDeps`.

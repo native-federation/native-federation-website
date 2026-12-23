@@ -2,9 +2,9 @@
 
 > The Angular adapter for Native Federation — a builder, schematics and runtime helpers that integrate native-federation into the Angular's esbuild-based ApplicationBuildery.
 
-The Angular adapter — published as `@angular-architects/native-federation` from **Angular 22** onward (and as `@angular-architects/native-federation-v4` on **Angular 20/21**) — is the first-class integration between Angular's esbuild-based `@angular/build:application` and the [Native Federation core](../core/index.md). It ships a builder that wraps the Angular CLI, schematics that scaffold hosts and remotes, an Nx generator, and a small set of Angular-aware config and runtime helpers.
+The Angular adapter is the first-class integration between Angular's esbuild-based `@angular/build:application` and the [Native Federation core](../core/index.md). It ships a builder that wraps the Angular CLI, schematics that scaffold hosts and remotes, an Nx generator, and a small set of Angular-aware config and runtime helpers.
 
-> **Note:** This section covers the v4 Angular adapter (Angular 20+). The examples use the **Angular 22** package name `@angular-architects/native-federation`; on Angular 20/21 the identical adapter is published as `@angular-architects/native-federation-v4` (substitute `-v4` throughout). For a full overview of what changed since v3 — packages, ESM, Angular version support — see [v3 vs v4](../v3-vs-v4.md).
+> **Note:** This section covers the v4 Angular adapter (Angular 20+). The examples use the **Angular 22** package name `@angular-architects/native-federation`; on Angular 20/21 the identical adapter is published as `@angular-architects/native-federation-v4` (substitute `-v4` throughout); see [Getting Started](getting-started.md#1-install) for which one to install. For a full overview of what changed since v3 — packages, ESM, Angular version support — see [v3 vs v4](../v3-vs-v4.md).
 
 > **Try the playground** — runnable hosts, remotes and SSR examples on GitHub: [native-federation/playground](https://github.com/native-federation/playground).
 
@@ -26,7 +26,7 @@ The [core builder](../core/index.md) is intentionally framework- and bundler-agn
 
 - **Delegates to the Application Builder** — Angular's `@angular/build:application` does the actual app compile, so every CLI optimisation (esbuild, Vite dev server, Incremental Hydration, prerender, …) is preserved.
 - **Drives the dev server** — patches `serveWithVite` with federation middleware so `ng serve` serves the federated artifacts alongside the Angular bundle, with hot-reload via Server-Sent Events.
-- **Sane Angular defaults** — ships an Angular-aware `NG_SKIP_LIST`, infers the `browser`/`node` platform from your dependencies, and special-cases `@angular/common/locales` so locale data stays correct under `ignoreUnusedDeps`.
+- **Sane Angular defaults** — ships an Angular-aware `NG_SKIP_LIST`, infers the `browser`/`node` platform from your dependencies, and has a `shareAngularLocales` helper for locale data.
 - **Angular I18N** — runs `localize-translate` over the federation artifacts so a single build produces one bundle per locale.
 - **SSR + Hydration** — registers the federation loader before Angular evaluates via a `node --import …/node-preload` launch preload (prod) or a dev host-instance bridge (`ng serve`), so host and remotes render server-side against one `@angular/core`. The same orchestrator [`/node` entry](../orchestrator/node.md) you'd use elsewhere drives it. See [SSR & Hydration](ssr.md).
 
@@ -46,8 +46,6 @@ The [core builder](../core/index.md) is intentionally framework- and bundler-agn
 ## Versioning
 
 The adapter follows Angular's major versions: `22.0.x` targets Angular 22.0.x, `21.0.x` targets Angular 21.0.x, `20.1.x` targets Angular 20.1, and so on. Pin the same major + minor as your Angular CLI.
-
-> **Note:** The package name depends on your Angular version. From **Angular 22** the v4 adapter is published under its original name, `@angular-architects/native-federation` (22.x). On **Angular 20/21** the same adapter ships as `@angular-architects/native-federation-v4`. The runtime semantics, config and builder API are identical — only the package name differs.
 
 ## Example repositories
 

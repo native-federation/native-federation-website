@@ -67,7 +67,7 @@ interface EsBuildBuilder {
 
 When `watch: true`, the adapter:
 
-1. Creates an [NF file watcher](../../core/caching.md) that observes every source file the initial build touched, plus the source directories of your [shared mappings](../../core/configuration.md#sharedmappings) — so a file added to a mapped library after the last build is picked up too.
+1. Creates an [NF file watcher](../../core/api-reference.md#softarcnative-federationinternal) that observes every source file the initial build touched, plus the source directories of your [shared mappings](../../core/configuration.md#sharedmappings) — so a file added to a mapped library after the last build is picked up too.
 2. Queues a rebuild on change. Rebuilds are debounced by `rebuildDelay` and serialized through a `RebuildQueue` — a new change mid-build cancels the in-flight rebuild via `AbortSignal` rather than racing it. The changes of a cancelled or failed rebuild carry over into the next one.
 3. Calls `rebuildForFederation` on the core, which only re-bundles the entry points whose inputs changed.
 

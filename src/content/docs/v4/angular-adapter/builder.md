@@ -47,10 +47,8 @@ The schematic's defaults look like this:
 "build": {
   "builder": "@angular-architects/native-federation:build",
   "options": {
-    "projectName": "mfe1",
     "tsConfig": "projects/mfe1/tsconfig.federation.json",
-    "cacheExternalArtifacts": true,
-    "entryPoints": ["projects/mfe1/src/main.ts"]
+    "cacheExternalArtifacts": true
   },
   "configurations": {
     "production":  { "target": "mfe1:esbuild:production" },
@@ -61,18 +59,18 @@ The schematic's defaults look like this:
 "serve": {
   "builder": "@angular-architects/native-federation:build",
   "options": {
-    "projectName": "mfe1",
     "tsConfig": "projects/mfe1/tsconfig.federation.json",
     "target": "mfe1:serve-original:development",
     "rebuildDelay": 500,
     "cacheExternalArtifacts": true,
     "dev": true,
     "devServer": true,
-    "port": 0,
-    "entryPoints": ["projects/mfe1/src/main.ts"]
+    "port": 0
   }
 }
 ```
+
+The `update22` and `update-v4` migrations also add `projectName` and `entryPoints` to these targets.
 
 ## What the Builder Does
 
@@ -99,7 +97,7 @@ Every property below comes from `src/builders/build/schema.json`:
 | `projectName` | `string` | — | The Angular project name. Used for the federation cache key and for default output paths. |
 | `tsConfig` | `string` | underlying target's tsconfig | A specific tsconfig used _only_ for the federation build (exposed modules + shared mappings). The schematic creates `tsconfig.federation.json` for this purpose so the federation build doesn't pick up your test types or app-only paths. It also drives esbuild's module resolution, so it must declare or extend the workspace `baseUrl`/`paths` (see [below](#tsconfig-and-module-resolution)). |
 | `federationConfigPath` | `string` | `federation.config.mjs` | Path to the project's federation config file, relative to the folder of `tsConfig`. If the file doesn't exist, `federation.config.js` in that folder is used. |
-| `entryPoints` | `string[]` | `[<tsConfig dir>/src/main.ts]` | Fallback for finding used dependencies. Ignored when the project has `exposes`. Combined with `features.ignoreUnusedDeps` in `federation.config.mjs` this drives shaking of unused shared externals. Seeded by the `init` / `update-v4` schematics; defaults to `[<sourceRoot>/main.ts]`. |
+| `entryPoints` | `string[]` | `[<tsConfig dir>/src/main.ts]` | Fallback for finding used dependencies. Used only when the project has no `exposes` and no shared mappings. Combined with `features.ignoreUnusedDeps` in `federation.config.mjs` this drives shaking of unused shared externals. The `update22` and `update-v4` migrations add it as `[<sourceRoot>/main.ts]`. |
 | `dev` | `boolean` | `false` | Enables development mode for the federation build: source maps, unminified output, watch-mode SSE notifications, and (for SSR) the dev host-instance bridge that registers the federation loader inside Vite's SSR graph. Set automatically by the `development` configuration. |
 | `watch` | `boolean` | `false` | Re-runs the federation build on file changes. Set automatically when serving; useful for `ng build --watch`. |
 | `watchLinkedDeps` | `boolean` | `false` | Watch npm-linked shared libraries so rebuilding one reloads this app. Off by default because it polls the linked checkout for as long as the dev server runs. See [Developing npm-linked shared libraries](#developing-npm-linked-shared-libraries). |
@@ -267,15 +265,15 @@ Leaving it off still covers most edits. A library's type declarations are a Type
 So the default is never a silent surprise, a watching build that finds a linked shared package while the option is off says so once at startup:
 
 ```
-INFO  Detected npm-linked shared packages: @my-scope/my-lib. Set 'watchLinkedDeps' to
+NOTE  Detected npm-linked shared packages: @my-scope/my-lib. Set 'watchLinkedDeps' to
       true to rebuild when they change.
 ```
 
 ### What counts as linked
 
-A symlink on its own qualifies a package only where it points outside `node_modules`. Package managers that symlink by default — pnpm's default `isolated` linker, Yarn's `nodeLinker: pnpm` — make **every** dependency a symlink. So a package is treated as a live checkout when its real path resolves outside every `node_modules` tree, which is what `npm link` produces and what a package manager's internal symlink does not.
+A symlink on its own qualifies a package only where it points outside `node_modules`. Package managers that symlink by default — pnpm's default `isolated` linker, Yarn's `nodeLinker: pnpm` — make **every** dependency a symlink. So a package is treated as a live checkout when its real path resolves outside every `node_modules` tree, which is what `npm link` produces and what a package manager's internal symlink does not. A symlinked workspace package counts too.
 
-> [!WARNING] **Reach for `watchLinkedDeps`, not `preserveSymlinks`.** Angular draws the same line but wires it to `preserveSymlinks`: it ignores `**/node_modules/**` when watching the project root and skips that ignore when the flag is on, precisely so `npm link` keeps working. It has to overload one flag because its resolver decides which path esbuild sees. The adapter resolves each shared package's real path itself, so `watchLinkedDeps` governs watching and nothing else. `preserveSymlinks` changes module resolution — it is the classic route to loading two copies of a singleton like `@angular/core`, and under pnpm it makes every dependency resolve through `.pnpm`. Here it would also *shrink* the watch set, since the adapter skips any path with a `node_modules` segment and `preserveSymlinks` is exactly what makes a linked library's files report as `node_modules/@my-scope/my-lib/…` instead of their real location.
+> [!WARNING] **Reach for `watchLinkedDeps`, not `preserveSymlinks`.** Angular's own watcher ignores `node_modules` unless `preserveSymlinks` is on. The adapter doesn't need that flag: it resolves each shared package's real path itself. `preserveSymlinks` changes module resolution — it is the classic route to loading two copies of a singleton like `@angular/core`, and under pnpm it makes every dependency resolve through `.pnpm`. Here it would also *shrink* the watch set, since the adapter skips any path with a `node_modules` segment and `preserveSymlinks` is exactly what makes a linked library's files report as `node_modules/@my-scope/my-lib/…` instead of their real location.
 
 ### How it works
 
@@ -307,22 +305,7 @@ If the builder instead warns that it _could not_ re-apply a setting, `@angular/b
 
 ## Locale-aware Output Paths
 
-When the underlying Angular target has `localize` enabled (or an array of locales) the federation artifacts are written under the source-locale subfolder, mirroring Angular's convention:
-
-```
-dist/mfe1/browser/
-├── en/                    ← source locale, original federation artifacts
-│   ├── remoteEntry.json
-│   ├── _angular_core.<hash>.js
-│   └── ...
-├── de/                    ← translated copy, generated by localize-translate
-│   ├── remoteEntry.json
-│   └── ...
-└── fr/
-    └── ...
-```
-
-Configure your production `federation.manifest.json` to point at the locale-specific URL (`/de/remoteEntry.json`). See [I18N](i18n.md) for the details.
+When the underlying Angular target has `localize` enabled (or an array of locales), the federation artifacts are written per locale, mirroring Angular's convention: the source locale to `dist/mfe1/browser/en/`, each translated copy next to it, for example `dist/mfe1/browser/de/`. Point your production `federation.manifest.json` at the locale-specific URL (`/de/remoteEntry.json`). See [I18N](i18n.md) for the setup, the folder layout and the limitations.
 
 ## How the Adapter Wraps esbuild
 
