@@ -46,8 +46,8 @@ export default withNativeFederation({
 A few things are specifically shaped for React; the rest is standard federation config — see [federation.config.js](../../core/configuration.md) for the full schema.
 
 - `react` and `react-dom` are pinned as **singletons** with `includeSecondaries: { keepAll: true }` — React's internal sub-modules (`react/jsx-runtime`, `react-dom/client`, …) must all resolve to the same copy.
-- `skipList: REACT_SKIP_LIST` keeps React DOM's server, static, test and profiling entry points out of the browser share, on top of the core's default skip list and the adapter's own entry points. See [Skip Lists](configuration.md#skip-lists).
-- `features.ignoreUnusedDeps: true` tells the core to skip sharing anything the build didn't actually pull in — useful for apps that list everything in `package.json`.
+- `.skip(REACT_SKIP_LIST)` keeps React DOM's server, static, test and profiling entry points out of the browser share, on top of the core's default skip list and the adapter's own entry points. See [Skip Lists](configuration.md#skip-lists).
+- `features.ignoreUnusedDeps`, on by default, tells the core to skip sharing anything the build didn't actually pull in — useful for apps that list everything in `package.json`.
 
 ## 3. `build.mjs`
 
@@ -79,10 +79,10 @@ The option names mirror `EsBuildBuilderOptions` one-to-one (see [Builder](builde
 - `outputPath` — where federation artifacts and the bundled entry points are written. `remoteEntry.json` lands here.
 - `dev: true` — sourcemaps on, minification off.
 - `watch: true` — start the file watcher and rebuild queue; calling `federation.close()` stops them.
-- `entryPoints` — the source files esbuild starts from. You normally list the files named in `exposes`.
+- `entryPoints` — the source files esbuild starts from. Leave it out, as here, to use the files named in `exposes`.
 - `adapterConfig.plugins` — extra esbuild plugins for the source bundle (Sass, SVG loader, …). Leave empty if you don't need any.
 
-In production mode (`npm run build`), the script awaits `federation.close()` to tear esbuild down cleanly and exits. In dev mode, `watch: true` keeps the process alive — the adapter rebuilds on file changes and the tiny HTTP server serves `dist/` and `public/`.
+In production mode (`npm run build`), the script awaits `federation.close()` to tear esbuild down cleanly and exits. In dev mode, `watch: true` keeps the process alive — the adapter rebuilds on file changes and the tiny HTTP server serves `dist/`. Serve the host page from step 4 with a server of its own.
 
 A remote on another origin must send CORS headers, otherwise the browser blocks it.
 
@@ -161,7 +161,7 @@ if (!customElements.get('my-react-app')) {
 }
 ```
 
-The custom-element-plus-Shadow-DOM pattern is covered in more detail on the [React & CommonJS Interop](react-interop.md) page.
+See [React & CommonJS Interop](react-interop.md#custom-element--shadow-dom) for the reasons behind this pattern.
 
 ## 6. Run it
 
