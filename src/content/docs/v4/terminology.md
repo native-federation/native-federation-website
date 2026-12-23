@@ -34,19 +34,7 @@ A thin shim that plugs a specific bundler (esbuild, Angular CLI, Vite, Rspack, �
 
 ### `remoteEntry.json`
 
-The public contract of a remote — one JSON file written alongside the bundled output by every Native Federation build. It tells hosts exactly what the remote publishes, which packages it expects to share, and where to find the corresponding files. Shape:
-
-```ts
-interface FederationInfo {
-  name: string;
-  exposes: ExposesInfo[];
-  shared: SharedInfo[];
-  chunks?: Record<string, string[]>;
-  buildNotificationsEndpoint?: string;
-}
-```
-
-For the exact layout of each field see [Build Artifacts](core/artifacts.md).
+The public contract of a remote — one JSON file written alongside the bundled output by every Native Federation build. It tells hosts exactly what the remote publishes, which packages it expects to share, and where to find the corresponding files. For its fields see [Build Artifacts](core/artifacts.md#remoteentryjson).
 
 ### Manifest
 
@@ -59,7 +47,7 @@ A JSON file on the host that maps every *known* remote name to the URL of its `r
 }
 ```
 
-Manifests decouple configuration from code: to point a host at different remotes per environment, you ship a different manifest — no recompilation needed. A manifest can also be passed as an inline object to `initFederation`.
+Manifests decouple configuration from code: to point a host at different remotes per environment, you ship a different manifest — no recompilation needed. A manifest can also be passed as an inline object to `initFederation`. See [Configuration — The manifest](orchestrator/configuration.md#manifest).
 
 > **Note:** **Manifest vs. `remoteEntry.json`.** The *manifest* lives on the host and says *where the remotes are*. A `remoteEntry.json` lives on each remote and says *what that remote publishes*. Hosts use the manifest to find remotes; the runtime uses each remote's `remoteEntry.json` to load its modules.
 
@@ -75,7 +63,7 @@ A shared bit of code the bundler split off from one or more shared externals. Ch
 
 ### Shared Dependency
 
-A package that the host and one or more remotes agree to load *once* and reuse at runtime instead of each bundling their own copy. Shared dependencies are the whole point of federation: they de-duplicate bytes on the wire and, for stateful libraries, guarantee that every remote talks to the same instance. Declared in `federation.config.js` under `shared`, usually via the `share` or `shareAll` helpers.
+A package that the host and one or more remotes agree to load *once* and reuse at runtime instead of each bundling their own copy. Shared dependencies are the whole point of federation: they de-duplicate bytes on the wire and, for stateful libraries, guarantee that every remote talks to the same instance. Declared in `federation.config.js` under `shared`, usually with the `fromPackageJson` builder. See [Sharing Dependencies](core/sharing.md).
 
 ### External
 
@@ -94,12 +82,12 @@ exposes: {
 The key (`./Component`) is the public specifier hosts use; the value is the path to the source file. Each exposed module is built into its own ESM bundle and listed in `remoteEntry.json` under `exposes`. A host loads it via:
 
 ```ts
-await loadRemoteModule({ remoteName: 'mfe1', exposedModule: './Component' });
+await loadRemoteModule('mfe1', './Component');
 ```
 
 ### Secondary Entry Point
 
-A subpath of an npm package that is importable on its own — for example `@angular/core/rxjs-interop` or `rxjs/operators`. The `share` helper discovers secondaries by reading the package's `exports` field (or falling back to directory scanning) and, by default, emits a separate shared bundle for each one. Controlled per-package with `includeSecondaries`.
+A subpath of an npm package that is importable on its own — for example `@angular/core/rxjs-interop` or `rxjs/operators`. Native Federation discovers secondaries by reading the package's `exports` field (or falling back to directory scanning) and, by default, shares each one as an entry of its own. Controlled per-package with `includeSecondaries`.
 
 ### Shared Mapping
 
@@ -107,15 +95,15 @@ A `tsconfig.json` path mapping that Native Federation treats as a shared library
 
 ### Singleton
 
-A shared-dependency flag that shares one copy between all remotes that accept its version. Required for libraries with internal state — Angular, React, `zone.js`, state stores. When two remotes disagree on the version of a singleton, the orchestrator picks one winner; without `singleton: true`, each remote is free to run its own copy.
+A shared-dependency flag that shares one copy between all remotes that accept its version. Required for libraries with internal state — Angular, React, `zone.js`, state stores. Without it, each remote runs its own copy. See [Per-Package Options](core/sharing.md#per-package-options).
 
 ### strictVersion
 
-Decides what a remote does when the shared version is outside its range: load its own copy (`true`) or use the shared version anyway (`false`). See [Sharing](core/sharing.md).
+Decides what a remote does when the shared version is outside its range: load its own copy (`true`) or use the shared version anyway (`false`). See [Per-Package Options](core/sharing.md#per-package-options).
 
 ### requiredVersion
 
-The semver range a consumer expects of a shared dependency — written into `remoteEntry.json` so the orchestrator can pick a version that satisfies every remote. Set it to `'auto'` to have the helper read the actual version from the closest `package.json` (the recommended default).
+The semver range a consumer expects of a shared dependency, written into `remoteEntry.json`. `'auto'`, the default, reads it from the closest `package.json`. See [`requiredVersion: 'auto'`](core/sharing.md#requiredversion-auto).
 
 ### Share Scope
 
@@ -123,7 +111,7 @@ A named bucket of shared dependencies. Two remotes share a package only if they 
 
 ### Version Mismatch
 
-What happens when two remotes declare different versions of the same shared dependency. The orchestrator resolves the conflict using semver and the flags above: it may fall back to a compatible version, pick the higher version (for singletons), or give a remote its own copy (`strictVersion`).
+What happens when two remotes declare different versions of the same shared dependency. For a singleton, the orchestrator picks one version to share, and a remote whose range rejects it either gets its own copy or uses the shared one anyway, depending on `strictVersion`. See [Version Resolver](orchestrator/version-resolver.md) for how it picks.
 
 ## Configuration
 
@@ -133,45 +121,43 @@ The single configuration file every host and every remote owns. Describes `name`
 
 ### `withNativeFederation`
 
-The helper you wrap your config in. Applies defaults, prepares the skip list, resolves `tsconfig` mapped paths, and returns a `NormalizedFederationConfig` the builder consumes.
+The helper you wrap your config in. See [The `withNativeFederation` helper](core/configuration.md#the-withnativefederation-helper).
 
 ### Skip list
 
-An array of strings, regular expressions, or predicates that opts specific packages out of sharing. The list you provide is merged with `DEFAULT_SKIP_LIST` — which already excludes Native Federation's own packages, `es-module-shims`, `tslib/` and everything under `@types/`.
+An array of strings, regular expressions, or predicates that opts specific packages out of sharing. Native Federation also has a [default skip list](core/configuration.md#the-default-skip-list) of its own.
 
 > **Note:** **Skip != exclude.** A skipped package is still bundled into the remote — otherwise the remote couldn't run standalone. Skip only prevents the package from being extracted into a *shared* bundle.
 
 ### Feature Flag
 
-A behavior toggle under `features` on the federation config — currently `ignoreUnusedDeps` (opt-out, default `true`), `mappingVersion` (opt-out, default `true`) and `denseChunking` (opt-in, default `false`). See [Feature Flags](core/configuration.md#feature-flags).
+A behavior toggle under `features` on the federation config, such as `ignoreUnusedDeps`. See [Feature Flags](core/configuration.md#feature-flags) for all of them.
 
 ## Build & runtime
 
 ### `federationBuilder`
 
-The high-level build-time API. Exposes `init`, `build`, `close` plus accessors for `externals`, `config` and `federationInfo`. Wraps the lower-level `buildForFederation`, `rebuildForFederation`, and cache primitives. See [Build Process](core/build-process.md).
+The high-level build-time API that a build script or adapter calls. Its `init()` resolves to a builder with `build` and `close`. See [Build Process](core/build-process.md).
 
 ### Federation Cache
 
-The content-addressed cache for bundled shared externals. Lives under `node_modules/.cache/native-federation/<name>` and keys entries by a SHA-256 checksum of the package names and versions in each bundle. On a cache hit, the build adapter is never invoked. See [Caching](core/caching.md).
+The on-disk cache for bundled shared externals, under `node_modules/.cache/native-federation/<name>`. See [Caching](core/caching.md).
 
 ### Build mode
 
-Per-shared-entry setting that controls how the Core groups packages for the adapter: `'default'` (all default externals in one pass), `'separate'` (one pass per entry), `'package'` (one pass per package, including its secondaries — required for per-package `chunks`).
+Per-shared-entry setting, `build`, that controls how the Core groups packages into bundles: `'default'`, `'separate'`, `'package'` or `'pool'`. See [Build modes](core/configuration.md#build-modes-on-a-shared-entry).
 
 ### `loadRemoteModule`
 
-The runtime function hosts call to load an exposed module from a remote:
+The runtime function hosts call to load an exposed module from a remote. It comes from the result of `initFederation`:
 
 ```ts
-const mod = await loadRemoteModule({
-  remoteName: 'mfe1',
-  exposedModule: './Component',
-});
+const { loadRemoteModule } = await initFederation(manifest);
+const mod = await loadRemoteModule('mfe1', './Component');
 ```
 
-Accepts an optional type parameter for typed remotes.
+Accepts an optional type parameter for typed remotes. See [Loading remote modules](orchestrator/getting-started.md#load-remote-module). The Angular adapter also exports a deprecated [top-level version](angular-adapter/runtime.md#loadremotemodule).
 
 ### `initFederation`
 
-The runtime bootstrap call. On the host, it takes a manifest (inline object or URL) and sets up the import map from every listed remote. On a remote it is usually called parameter-less during its own startup, so the remote can, in turn, act as a host for *other* remotes.
+The runtime bootstrap call. On the host, it takes a manifest (inline object or URL) and sets up the import map from every listed remote. A remote that runs on its own calls it too, during its own startup, so it can in turn act as a host for *other* remotes. Without any remotes the manifest is `{}`; only the [Angular adapter](angular-adapter/runtime.md#initfederation) lets you leave it out.

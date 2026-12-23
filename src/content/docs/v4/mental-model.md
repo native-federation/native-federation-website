@@ -14,20 +14,15 @@ That single shift is what enables Micro Frontends *and* plugin-style extensions.
 
 If the host must resolve a remote's `import '@angular/core'` at runtime — with no help from the bundler — the browser needs a standard way to be told "when you see this specifier, fetch from this URL." That's exactly what an [Import Map](https://html.spec.whatwg.org/multipage/webappapis.html#import-maps) does.
 
-So the build step collects, per project, two artifacts: an `importmap.json` (this project's view of where its externals live) and a `remoteEntry.json` (what this project publishes and expects). At startup the runtime reads each listed remote's `remoteEntry.json`, merges the maps, resolves version conflicts, and injects a single import map into the document. From that point on the browser itself resolves every subsequent `import` — no bundler, no custom module loader.
+So the build step collects, per project, two artifacts: an `importmap.json` (this project's view of where its externals live) and a `remoteEntry.json` (what this project publishes and expects). At startup the runtime reads each listed remote's `remoteEntry.json`, resolves version conflicts, and injects a single import map into the document. From that point on the browser itself resolves every subsequent `import` — no bundler, no custom module loader.
 
 That's also why Native Federation is not tied to a specific bundler: Import Maps are a browser feature, not a webpack feature.
 
 ## Sharing Is Always a Negotiation
 
-If the host needs Angular 20.1.4 and a remote says it wants Angular 20.1.2, somebody has to decide which copy actually loads. That negotiation — "here is what I expect, here is what I can tolerate" — is what the flags on a shared dependency describe:
+If the host needs Angular 20.1.4 and a remote says it wants Angular 20.1.2, somebody has to decide which copy actually loads. That negotiation — "here is what I expect, here is what I can tolerate" — is what the [options on a shared dependency](core/sharing.md#per-package-options) describe: `requiredVersion` is the range a remote accepts, `singleton` shares one copy between the remotes that accept it, and `strictVersion` decides what happens when a remote doesn't.
 
-- **`version`** — The exact version that the remote shares.
-- **`requiredVersion`** — Define the semver range that satisfies the remote. Good enough for most libraries.
-- **`strictVersion`** — load an own copy when the shared version is outside the range, instead of running against it anyway.
-- **`singleton`** — share one copy between all compatible remotes. Could come in handy for libraries with internal state (Angular, `zone.js`, state stores).
-
-Version negotiation is the part most people discover the hard way, so it's worth internalizing up front: "shared" doesn't mean "the same version everywhere." It means "the federation runtime picks one copy that everyone agrees to use."
+Version negotiation is the part most people discover the hard way, so it's worth internalizing up front: "shared" doesn't mean "the same version everywhere." It means "the federation runtime picks one copy for every remote that accepts it". A `strictVersion` remote that doesn't accept it keeps its own.
 
 ## How the Pieces Line Up at Runtime
 
