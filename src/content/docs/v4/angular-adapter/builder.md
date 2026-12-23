@@ -337,5 +337,4 @@ All contexts share the same `SourceFileCache` Angular uses for incremental rebui
 
 - [Schematics](schematics.md) — the schematic that wires this `angular.json` for you.
 - [Custom Builder](custom-builder.md) — drop in extra esbuild plugins via `runBuilder`.
-- [Core: Build Process](../core/build-process.md) — the underlying lifecycle the builder is wrapping.
 - [Core: Caching](../core/caching.md) — what `cacheExternalArtifacts` caches and how invalidation works.

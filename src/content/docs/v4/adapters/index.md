@@ -13,4 +13,4 @@ Native Federation is bundler-agnostic. Adapters bridge the [core builder](../cor
 
 - [Vite plugin](https://www.npmjs.com/package/@gioboa/vite-module-federation) — community-maintained Vite integration by Giorgio Boa.
 
-> **Note:** You can also write your own adapter. An adapter is a single object implementing `NFBuildAdapter` — see [Build Adapters](../core/build-adapters.md) for the contract.
+> **Note:** You can also write your own adapter. An adapter is a single object implementing `NFBuildAdapter` — see [Build Your Own Adapter](build-your-own.md).

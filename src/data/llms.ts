@@ -84,7 +84,7 @@ const DESCRIPTIONS: Record<string, string> = {
 	'core/configuration': 'every option on `withNativeFederation`',
 	'core/sharing': '`share`, `shareAll`, secondary entry points',
 	'core/build-process': 'the `federationBuilder` lifecycle including watch mode',
-	'core/caching': 'how the builder caches shared bundles',
+	'core/caching': 'how the builder caches shared bundles, and how to clear a stale or corrupted cache',
 	'core/build-adapters': 'the `NFBuildAdapter` contract',
 	'core/artifacts': '`remoteEntry.json` and the generated import map',
 	'core/api-reference': 'exported functions and types',
@@ -122,6 +122,8 @@ const DESCRIPTIONS: Record<string, string> = {
 const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 	v4: {
 		faq: 'look up an error text or symptom; read only when something fails',
+		core: 'what the core package does; read only to write an adapter or work on Native Federation itself',
+		'core/getting-started': 'call the core builder from your own build script, without an adapter\'s builder',
 	},
 	v5: {
 		migration: 'upgrade a v4 build to the v5 core: every removed config form with its replacement, and the adapter contract changes',
