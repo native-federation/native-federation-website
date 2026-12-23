@@ -6,43 +6,7 @@ When remotes disagree on which version of a shared dependency they want, someone
 
 ## How remotes declare what to share
 
-Every remote has a `federation.config.js` that tells the bundler which dependencies to share. The output of the build is a `remoteEntry.json` sitting next to the remote's JavaScript:
-
-```
-dist/
-└── mfe1/
-    ├── remoteEntry.json
-    ├── button.js
-    ├── dependency-a.js
-    └── dependency-b.js
-```
-
-```json
-{
-  "name": "team/mfe1",
-  "exposes": [
-    { "key": "./Button", "outFileName": "button.js" }
-  ],
-  "shared": [
-    {
-      "packageName": "dep-a",
-      "outFileName": "dependency-a.js",
-      "requiredVersion": "~2.1.0",
-      "singleton": false,
-      "strictVersion": true,
-      "version": "2.1.1"
-    },
-    {
-      "packageName": "dep-b",
-      "outFileName": "dependency-b.js",
-      "requiredVersion": "~2.1.0",
-      "singleton": true,
-      "strictVersion": true,
-      "version": "2.1.2"
-    }
-  ]
-}
-```
+Every remote has a `federation.config.js` that tells the bundler [which dependencies to share](../core/sharing.md). The build writes them to the `shared` list of its [`remoteEntry.json`](architecture.md#remote-entry), next to the remote's JavaScript.
 
 Four fields drive every resolver decision:
 
@@ -105,7 +69,7 @@ A package can expose more than one import specifier: a primary entrypoint (`@ang
 
 The resolver treats the whole `entries` map as **one** shared external: version negotiation happens once per package, and every specifier in `entries` follows the winning version's placement — scoped, share-scope, global, or a skip/override redirect. Every specifier of a shared package is then served from **one build**, so each secondary entrypoint resolves to the same build as its primary.
 
-> **Older/flat remote builds** emit one `SharedInfo` per specifier instead of an `entries` map. Set [`feature.convertFlatSharedInfo`](configuration.md#features) to group them under their parent package (by npm scope) at runtime so they resolve together.
+> **Flat remote builds**, those without `denseExternals`, emit one `SharedInfo` per specifier instead of an `entries` map. Set [`feature.convertFlatSharedInfo`](configuration.md#features) to group them under their parent package (by npm scope) at runtime so they resolve together.
 
 ### One build per package
 
@@ -302,26 +266,17 @@ Each specifier is published from its package's serving build.
 
 ## Dependency Pooling
 
-The algorithm above resolves every shared external **independently**: each one picks its own shared version, sourced from whichever remote contributed the winning tag. Packages that ship as a **family** are not independent, so this can hand a remote a combination nobody built — `@acme/ui@3.4.0` from one remote beside `@acme/tokens@3.2.0` from another, both "compatible" by their declared ranges. The sharper case is transitive: a design system compiled against `@framework/core@15`, shared into a remote running `core@16`, drags a second framework runtime in behind it.
+The algorithm above resolves every shared external **independently**: each one picks its own shared version, sourced from whichever remote contributed the winning tag. Packages that ship as a **family** are not independent, so this can hand a remote a combination nobody built, and a shared design system compiled against `@framework/core@15` can pull a second framework runtime into a remote that runs `core@16`.
 
-**Pooling** is the opt-in feature that prevents this. A remote groups coupled externals by giving them a `pool` label in its `remoteEntry.json`, and pooling elects the group **as one family**: every remote takes the whole group from one build that shipped it together — the elected one, another remote's, or its own. Pooled externals skip the per-package resolution above.
+**Pooling** is the opt-in feature that prevents this. Give coupled packages the same `pool` label, and every remote takes the whole group from one build that shipped it together. Pooled externals skip the per-package resolution above, and the `strict` scope is never pooled. Electing a family as a whole can move its global version, and a remote that would mix builds always pays for its own family.
 
-```json
-// In remoteEntry.json
-{ "packageName": "@framework/core", "version": "22.0.5", "requiredVersion": "^22.0.0", "pool": "framework" }
-```
-
-The election picks the build that serves the most remotes (always the host's, when the host ships the family); remotes it does not serve share another remote's build where one serves several of them, and the rest run their own family. Pooling applies to the global scope and named share scopes; the `strict` scope is never pooled, and a warm init with nothing dirty in a scope does no pooling work there.
-
-> **Pooling chooses coherence first, then downloads.** Electing the family as a whole can move a pooled family's global version, and a remote that would mix builds always pays for its own family.
-
-> **See [Dependency Pooling](pooling.md)** for the full picture: whether you need it, how membership is decided, both gates in detail, the measured cost, tagging guidance, what pooling stores, and the diagnostics.
+> **See [Dependency Pooling](pooling.md)**: whether you need it, how to label a family, what it costs, and what its log lines mean.
 
 ## <a id="dynamic-init"></a> Dynamic init — adding remotes after the fact
 
 > **Note:** With native import maps (`useDefaultImportMap()`), dynamic init needs a browser that supports multiple import maps; otherwise use `useShimImportMap({ shimMode: true })`. See [Configuration — Import-map implementation](configuration.md#import-map).
 
-Dynamic init lets you load an additional remote _after_ `initFederation` has finished. It is **additive only**: it can add new dependencies to existing scopes, but it cannot replace, modify or remove anything the initial pass resolved.
+Dynamic init lets you load an additional remote _after_ `initFederation` has finished, for example when the user opens a route, has a feature flag, or gets another variant in an A/B test. It is **additive only**: it can add new dependencies to existing scopes, but it cannot replace, modify or remove anything the initial pass resolved.
 
 ### What dynamic init does
 
@@ -336,15 +291,7 @@ The loaded remote's shared externals are decided **per package** — a dense roo
 
 Pooled families are judged afterwards: per pool, the loaded remote either resolves through the committed map or serves its own family (see [Dependency Pooling — dynamic init](pooling.md#scope-and-dynamic-init)).
 
-A new partial import map is then appended to the DOM — the existing one is never rewritten. If the load fails, nothing it wrote is kept: the cache returns to its last commit, and a retry by name fetches the remote again.
-
-### Dynamic init actions, summarized
-
-| Action | Meaning |
-| --- | --- |
-| `SHARE` | The committed map serves none of the package in this scope — the remote becomes its serving build. |
-| `SKIP` | The committed map serves every entrypoint the remote ships, from one build — the remote follows that build. In a share scope, this is the mechanism that lets additional remotes join. |
-| `SCOPE` | A `strictVersion` range rejects the map's tag, or the map can't serve the package whole — the remote runs the whole package from its own build. |
+A new partial import map is then appended to the DOM — the existing one is never rewritten. If `initRemoteEntry` fails, it still resolves, with a warning on the console, and loading from that remote fails; with `strictRemoteEntry` it rejects. Nothing a failed load wrote is kept: the cache returns to its last commit, and a retry by name fetches the remote again.
 
 ### Example scenario
 
@@ -408,12 +355,6 @@ New import map appended to the DOM:
 - **Cannot re-assign scopes.** An external resolved globally cannot move to a share scope, and vice versa.
 - **Never re-resolves.** Existing resolutions are preserved exactly. The one exception is for the next page: a pooled member the loaded remote ships is marked dirty, so the next init re-elects its pool with the remote in it.
 - **Never overrides a known remote.** A remote that is already initialized is not fetched again; a different URL for it is ignored with a warning.
-
-### Use cases
-
-- **Route-based loading** — load a remote when the user navigates to a feature.
-- **Feature flags** — only pay for advanced analytics when the user has them.
-- **A/B testing** — pick a remote URL per variant.
 
 ## Scope levels, side by side
 
@@ -581,7 +522,7 @@ Two share-scope states are reported while the import map is built. With `strictI
 [team-a][dep-a] shareScope has no override version.
 ```
 
-Without it, the first is a warning and the second a debug message, and the map is built anyway. A scope with no override version means every copy in it was scoped, because the declared ranges don't overlap or each copy is pinned with `strictVersion: true`. Widen the ranges, split the scope, or accept the individual downloads.
+Without it, the first is a warning and the second a debug message, and the map is built anyway. Both point to corrupt cache state, which [`clearStorage`](configuration.md#storage) wipes.
 
 ## Semver compatibility
 

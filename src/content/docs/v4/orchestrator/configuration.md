@@ -12,7 +12,7 @@ Everything you pass as the second argument to `initFederation` lives on this pag
 
 ## <a id="host"></a> 1. Host configuration
 
-A **host remote entry** is a `remoteEntry.json` published by the host itself. Whenever an external appears both in the host entry and in a regular remote, the host version wins — making this the right escape hatch for locking a framework or design-system version globally. A strict remote whose range rejects the host's version still loads its own copy.
+A **host remote entry** is a `remoteEntry.json` published by the host itself. Whenever an external appears both in the host entry and in a regular remote, the host version wins — making this the right escape hatch for locking a framework or design-system version globally. A strict remote whose range rejects the host's version still loads its own copy. Anything the host does _not_ declare goes through normal resolution.
 
 ```ts
 type HostOptions = {
@@ -34,7 +34,7 @@ type HostOptions = {
 | `hostRemoteEntry`           | `false` | Adds a host `remoteEntry.json` that takes precedence during shared-version resolution. Can be a URL, the full object form, or `false` to disable.                                                                |
 | `hostRemoteEntry.cacheTag`  | _none_  | Appended as `?cacheTag=` to the request, to bust HTTP caches. It does not refresh an entry kept in `sessionStorage` or `localStorage`; use `overrideCachedRemotesIfURLMatches` or a new URL. Applies to the host's entry only; use [`profile.cacheTag`](#profile) for the other remotes.                                         |
 | `hostRemoteEntry.integrity` | _none_  | SRI hash (`sha256-…`, `sha384-…`, `sha512-…`) verified against the response bytes of the host `remoteEntry.json` before it is parsed. See [Security — Subresource Integrity](security.md#subresource-integrity). |
-| `manifestIntegrity`         | _none_  | SRI hash for the manifest URL passed as the first argument to `initFederation`. When set, the orchestrator hashes the response bytes and rejects with `NFError` on mismatch.                                     |
+| `manifestIntegrity`         | _none_  | SRI hash for the manifest URL passed as the first argument to `initFederation`. When set, the orchestrator hashes the response bytes and rejects with `NFError` on mismatch. Ignored when the manifest is an object.                                     |
 
 ### Example
 
@@ -51,7 +51,19 @@ initFederation("http://example.org/manifest.json", {
 });
 ```
 
-Per-remote pinning lives in the manifest itself — entries can be either the existing string form or a `{ url, integrity }` object, and the two forms can coexist:
+If you _don't_ want the host's versions to take precedence, drop `hostRemoteEntry` and add the same `remoteEntry.json` to the manifest as a regular remote. Its shared dependencies then go through the same resolver as every other remote's:
+
+```ts
+await initFederation({
+  "shell": "./host-remoteEntry.json", // treated like any other remote
+  "team/mfe1": "http://localhost:3000/remoteEntry.json",
+  "team/mfe2": "http://localhost:4000/remoteEntry.json",
+});
+```
+
+### <a id="manifest"></a> The manifest
+
+The first argument of `initFederation` is the manifest, as an object or as the URL of a JSON file. Each key must equal the `name` in that remote's `federation.config`; otherwise the remote is registered under its own name with a warning, and loading it by the key fails (with [`strictRemoteEntry`](#strictness), `initFederation` rejects). Each value is the URL of a `remoteEntry.json`, or a `{ url, integrity }` object that pins it to an SRI hash. The two forms can coexist:
 
 ```json
 {
@@ -136,7 +148,7 @@ const { loadRemoteModule, preloadRemoteModule } = await initFederation(manifest)
 button.addEventListener("mouseenter", () => preloadRemoteModule("team/mfe1", "./Dashboard"));
 ```
 
-The lists come from `remoteEntry.json`: the `initial` rows of [`exposes[].chunks`](../core/artifacts.md#remoteentryjson), `shared[].preload`, and the chunks per bundle in the top-level `chunks`. A remote built without those fields is not preloaded. A marked package in the combined shared bundle brings the chunks of every package in it (give it `build: 'package'`), and without `features.denseChunking` only its entry files are preloaded. A bundle's list also holds the chunks the package loads lazily, so a library that splits languages, themes or diagrams into lazy chunks preloads all of them.
+The lists come from `remoteEntry.json`: the `initial` rows of [`exposes[].chunks`](../core/artifacts.md#remoteentryjson), `shared[].preload`, and the chunks per bundle in the top-level `chunks`. A remote built without those fields is not preloaded. Which chunks a marked package brings, and what that costs, depends on how it is built: see [Preloading a shared package](../core/sharing.md#preloading-a-shared-package).
 
 Call `preloadRemoteModule` under the same rule as `loadRemoteModule`: once every remote the module imports is initialized. The browser fixes a preloaded file's imports at that moment, so a module preloaded before `initRemoteEntry` adds a remote it imports fails to load later.
 
@@ -237,9 +249,9 @@ All flags default to `false`: the orchestrator continues, and by default you see
 | Option                                          | Effect                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `strict`                                        | Shortcut — sets every specific strict flag below to `true`.                                                                                                                                                                                                                                                                                  |
-| `strict.strictRemoteEntry`                      | A remote whose `remoteEntry.json` cannot be fetched, fails its integrity check or is malformed is skipped, and `initFederation` still resolves. You notice it when `loadRemoteModule` rejects with "Failed to load module". With `true`, `initFederation` rejects, so one bad remote stops them all.                                                                                                                                                                                                                             |
-| `strict.strictExternalCompatibility`            | Rejects when a `strictVersion` range rejects the shared version. When `false`, that remote loads its own copy. Only [pool](pooling.md) members and remotes added later log a warning.                                                                                                                                                                                    |
-| `strict.strictExternalSameVersionCompatibility` | Throws when two remotes ship the same version of a package with different `requiredVersion` texts and the later one sets `strictVersion`. Included in `strict: true`.                                                                                                                                                                           |
+| `strict.strictRemoteEntry`                      | A remote whose `remoteEntry.json` cannot be fetched, fails its integrity check or is malformed is skipped, and `initFederation` still resolves. You notice it when `loadRemoteModule` rejects with "Failed to load module". With `true`, `initFederation` rejects, so one bad remote stops them all, and so does `initRemoteEntry` for the remote it adds.                                                                                                                                                                                                                             |
+| `strict.strictExternalCompatibility`            | Rejects when a `strictVersion` range rejects the shared version. For a remote added later, `initRemoteEntry` itself only rejects when `strictRemoteEntry` is on too; otherwise loading from that remote fails. When `false`, that remote loads its own copy. Only [pool](pooling.md) members and remotes added later log a warning.                                                                                                                                                                                    |
+| `strict.strictExternalSameVersionCompatibility` | Throws when two remotes ship the same version of a package with different `requiredVersion` texts and the later one sets `strictVersion`. When `false`, that is a warning. Included in `strict: true`.                                                                                                                                                                           |
 | `strict.strictExternalVersion`                  | Throws if a shared external's `version` is missing or not valid semver. When `false`, the external is instead coerced to the smallest version matching its `requiredVersion` range — unless `profile.skipInvalidExternalVersions` is on, in which case it is skipped. This flag takes precedence over `profile.skipInvalidExternalVersions`. |
 | `strict.strictImportMap`                        | Throws when the import-map builder encounters corrupt cache state.                                                                                                                                                                                                                                                                           |
 
@@ -257,7 +269,7 @@ The profile controls _how_ the resolver picks winners and _whether_ it refreshes
 | `profile.overrideCachedRemotesIfURLMatches` | `false`       | By default, a cached remote is only overridden when its URL changed. Set this to `true` to force refetch even when the URL is identical. Without it, a remote redeployed at the same URL keeps its stored `remoteEntry.json` over a persisted cache, even with a `cacheTag`; deploy each build at its own URL, or enable this. Has no effect under `overrideCachedRemotes: 'never'`. |
 | `profile.cacheTag`                          | _none_        | When set, appended as a `?cacheTag=<value>` query parameter to **every** remote's `remoteEntry.json` request, letting you bust HTTP caches across all remotes at once. The host's own `hostRemoteEntry.cacheTag` takes precedence for the host entry when both are set. Also applies to remotes added with `initRemoteEntry`. The value is URL-encoded. |
 | `profile.mergeManifests`                    | `true`        | When `true`, every page's manifest adds to what storage keeps, so remotes from other pages (and ones loaded through `initRemoteEntry`) stay available. Set `false` only when every page passes the same complete manifest: an init then drops the stored remotes its manifest doesn't list, so a remote removed from the manifest stops being served on the next page. See [Remotes a manifest no longer lists](version-resolver.md#remotes-a-manifest-no-longer-lists). |
-| `profile.enableDebugging`                   | `false`       | **Deprecated:** use [`devtools.preferDevBuilds`](#devtools). It still works as before, and turns on dev-build preference on its own, even with `devtools.enable: false`. Development only. When `true`, `initFederation` ranks a copy built in dev mode right after the host when it picks the basis of a shared version, so the remote you are working on serves a package a static sibling of the same version would otherwise serve. On a reload the dev build serves only when the remotes are refetched (`overrideCachedRemotesIfURLMatches`) or storage is in `globalThis`. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
+| `profile.enableDebugging`                   | `false`       | **Deprecated:** use [`devtools.preferDevBuilds`](#devtools). It still works, and turns on dev-build preference on its own, even with `devtools.enable: false`. |
 
 `overrideCachedRemotes` values:
 
@@ -271,7 +283,7 @@ Opt-in behaviors that change how shared externals are processed and stored.
 
 | Option                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `feature.convertFlatSharedInfo` | `false` | Opts into runtime densification of a remote's shared externals. A core build with [`denseExternals`](../core/configuration.md#feature-flags) on emits `DenseSharedInfo` (a per-package `entries` map covering primary **and** secondary entrypoints) natively, and those pass through unchanged. For flat remote builds that emit one flat `SharedInfo` per entrypoint, enabling this groups secondary entrypoints under their parent package (by npm scope) so they resolve as one shared external. See [Version Resolver — Secondary entrypoints](version-resolver.md#secondary-entrypoints). |
+| `feature.convertFlatSharedInfo` | `false` | Opts into runtime densification of a remote's shared externals. A core build with [`denseExternals`](../core/configuration.md#feature-flags) on emits `DenseSharedInfo` (a per-package `entries` map covering primary **and** secondary entrypoints) natively, and those pass through unchanged. A build without `denseExternals` emits one flat `SharedInfo` per entrypoint; enabling this groups secondary entrypoints under their parent package (by npm scope) so they resolve as one shared external. See [Version Resolver — Secondary entrypoints](version-resolver.md#secondary-entrypoints). |
 
 ### <a id="devtools"></a> Devtools
 
@@ -280,7 +292,7 @@ Everything in this group is for development and debugging. The defaults change n
 | Option                            | Default     | Description |
 | --------------------------------- | ----------- | ----------- |
 | `devtools.enable`                 | `true`      | Publishes [`globalThis.__NF_ORCHESTRATOR__`](#storage-pointer) and allows the options below. When `false`, nothing is published and the options below are ignored, with a warning. |
-| `devtools.preferDevBuilds`        | `false`     | Replaces `profile.enableDebugging`. Makes page-load init rank a build made in dev mode first after the host when it picks the basis of a shared version. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
+| `devtools.preferDevBuilds`        | `false`     | Makes page-load init rank a build made in dev mode first after the host when it picks the basis of a shared version. See [Preferring a dev build while debugging](version-resolver.md#preferring-a-dev-build-while-debugging). |
 | `devtools.transformRemoteEntryFn` | _none_      | Adjusts each fetched `remoteEntry.json` before it is resolved. See [Transforming remote entries](#transforming-remote-entries). |
 
 #### <a id="transforming-remote-entries"></a> Transforming remote entries
@@ -303,7 +315,7 @@ initFederation("http://example.org/manifest.json", {
 
 - Always return the entry (mutated or spread), and keep the transform idempotent: one entry may be transformed more than once.
 - Don't change `name` or `url`. Recognize the host's own entry by either; `url` may carry `?cacheTag=`.
-- A flat (pre-4.3) remote entry may list one `shared` record per entry point, so match packages by prefix (`startsWith('@angular/')`).
+- A remote built without `features.denseExternals` may list one `shared` record per entry point, so match packages by prefix (`startsWith('@angular/')`).
 - A remote served from storage isn't fetched, so it isn't transformed again. Clear the storage when you change the transform between page loads.
 - A transform that throws or returns nothing skips that remote with a warning; with `strict.strictRemoteEntry`, `initFederation` and `initRemoteEntry` reject with an `NFError` that has the failure as `cause`. On Node, a failure on the host entry read for `hostInstances` always rejects `initNodeFederation`.
 - It can't remove a remote. Filter the manifest you pass to `initFederation` instead, and set `profile.mergeManifests: false` (or keep `globalThis` storage, or set `clearStorage`) so a stored copy isn't still served.
@@ -378,7 +390,11 @@ initFederation("http://example.org/manifest.json", {
 });
 ```
 
-> **Note:** Most server-rendered hosts want `sessionStorageEntry`: it survives navigation-triggered full reloads (the whole point of caching here) but is automatically cleared when the tab closes, so a stale resolution can never live longer than the user's session.
+Which one to pick:
+
+- **`globalThisStorageEntry`** is wiped on every reload, so it suits SPAs that never refresh the page, development and tests.
+- **`sessionStorageEntry`** is what most server-rendered hosts want: it survives navigation-triggered full reloads (the whole point of caching here) but is automatically cleared when the tab closes, so a stale resolution can never live longer than the user's session.
+- **`localStorageEntry`** gives returning visitors the most cache hits, but is generally discouraged: stale entries can outlive a remote deploy.
 
 ### <a id="storage-pointer"></a> Discovering the storage from tools
 

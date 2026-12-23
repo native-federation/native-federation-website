@@ -15,8 +15,6 @@ The orchestrator is compatible with the browser [Trusted Types](https://www.w3.o
 
 ### What the orchestrator protects
 
-The library has two places where externally-fetched data reaches a script-execution sink:
-
 | Sink                                                 | Source of the data                                      | Trusted type       |
 | ---------------------------------------------------- | ------------------------------------------------------- | ------------------ |
 | `<script type="importmap">` content (`replaceInDOM`) | Resolved import map built from `remoteEntry.json` files | `TrustedScript`    |
@@ -212,16 +210,16 @@ URLs without a hash are simply omitted from the `integrity` block (matching the 
 
 **Enforcement** depends on the import-map runtime:
 
-- With `useShimImportMap()` ([es-module-shims](https://www.npmjs.com/package/es-module-shims)) the `integrity` block is fully enforced today — modules with a mismatched hash fail to load.
-- With `useDefaultImportMap()` (native browser `import()`) the `integrity` block is honored by browsers that have shipped the [import-map `integrity` key](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap#integrity) — it is part of the import-maps spec, with browser support rolling out. On older browsers the key is silently ignored, so the import map remains backwards-compatible.
+- With `useShimImportMap({ shimMode: true })` ([es-module-shims](https://www.npmjs.com/package/es-module-shims)) the `integrity` block is fully enforced today — modules with a mismatched hash fail to load.
+- With `useDefaultImportMap()` (native browser `import()`), and with `useShimImportMap()` in polyfill mode on a browser that needs no polyfill, the `integrity` block is honored by browsers that have shipped the [import-map `integrity` key](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap#integrity) — it is part of the import-maps spec, with browser support rolling out. On older browsers the key is silently ignored, so the import map remains backwards-compatible.
 
 ### Pinning `remoteEntry.json` and `manifest.json`
 
-`remoteEntry.json` and `manifest.json` are fetched as JSON, not as scripts, so SRI's `<script integrity>` attribute does not apply. The orchestrator instead computes a SHA-256 / SHA-384 / SHA-512 digest of the response bytes itself (`crypto.subtle.digest`) and compares it to the hash you provide. A wrong manifest hash rejects `initFederation`. A remote or host entry with a wrong hash is skipped, and the host's version locks with it, unless `strictRemoteEntry` is on.
+`remoteEntry.json` and `manifest.json` are fetched as JSON, not as scripts, so SRI's `<script integrity>` attribute does not apply. The orchestrator instead computes a SHA-256 / SHA-384 / SHA-512 digest of the response bytes itself (`crypto.subtle.digest`) and compares it to the hash you provide. A wrong manifest hash rejects `initFederation`. A remote or host entry with a wrong hash is skipped, and the host's version locks with it, unless `strictRemoteEntry` is on. Pass a single hash: two hashes in one string fail the check. A `remoteEntry.json` served from a persisted cache is not fetched, so it is not checked again.
 
 #### Per-remote integrity in the manifest
 
-A manifest entry can be either the existing string form or a `{ url, integrity }` object — they coexist freely:
+A manifest entry can be a `{ url, integrity }` object instead of a URL string; [both forms can coexist](configuration.md#manifest):
 
 ```json
 {
@@ -260,7 +258,7 @@ initFederation(manifest, {
 
 #### Dynamically added remotes
 
-`initRemoteEntry` accepts the same `RemoteRef` shape, so a dynamically added remote can also be pinned:
+`initRemoteEntry` accepts the same `RemoteRef` shape, so a dynamically added remote can also be pinned. On a wrong hash it still resolves, with a console warning, and loading from that remote fails; with `strictRemoteEntry` it rejects:
 
 ```ts
 const { initRemoteEntry } = await initFederation(manifest, {
