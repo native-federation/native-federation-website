@@ -25,4 +25,4 @@ npm i
 ## Related
 
 - [Example](/docs/v3/example/) — a working starter example
-- [FAQ](faq.md) — common questions including CommonJS handling
+- [Troubleshooting](faq.md) — look up an error text or symptom

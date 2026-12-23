@@ -1,12 +1,32 @@
-# FAQ
+# Troubleshooting
 
-> Frequently asked questions about Native Federation — when to use it, how to troubleshoot shared packages, CommonJS handling, and more.
+> Look up an error text or symptom. Read this page only when something fails.
 
-Answers to common questions about Native Federation — from when to use it, to troubleshooting shared packages and CommonJS handling.
+An option from these docs that has no effect often means an older package. These pages describe the latest releases. Compare `npm ls <package>` with `npm view <package> version`, then see the releases of [core](https://github.com/native-federation/native-federation-core/releases), [orchestrator](https://github.com/native-federation/orchestrator/releases), [esbuild adapter](https://github.com/native-federation/esbuild-adapter/releases) or [Angular adapter](https://github.com/native-federation/angular-adapter/releases).
 
-## When should I use this package?
+## `Failed to load module <remote>/<module>`
 
-If you like the idea of webpack Module Federation but want to switch to Angular's new esbuild builder, Native Federation is the right choice. It provides the same mental model and API while being built on web standards (ESM and Import Maps), making it independent of any specific build tool.
+The remote was probably skipped when the page started, and by default nothing is logged. Pass `logger: consoleLogger, logLevel: 'warn'` to `initFederation` to see the reason: `Could not fetch remote`, `Integrity mismatch`, or a name that does not match. The manifest key must equal the remote's `name`. See [Strictness](orchestrator/configuration.md#strictness).
+
+## `Unable to resolve specifier '<package>/<path>'`
+
+With native import maps: `Failed to resolve module specifier`. The build left out an entry point that only code outside `exposes` imports, such as a remote's standalone `bootstrap.ts`. Set `includeSecondaries: { keepAll: true }` for that package. For Angular apps the build does not warn. See [Unresolvable bare imports](core/configuration.md#unresolvable-bare-imports).
+
+## React error #321, or `Cannot read properties of null (reading 'useState')`
+
+Two copies of React are loaded. The cause can be another remote: one that raised its React range runs its own copy, and a shared library that uses hooks then binds that copy. Keep the published React range as low as your code allows. If remotes must run different versions, see [Dependency Pooling](orchestrator/pooling.md).
+
+## `cannot find tsconfig.json near <file>`
+
+The scan for unused dependencies needs a tsconfig, also in a JavaScript project. Add a `tsconfig.json` with `{}`, or set `ignoreUnusedDeps: false`. See [sharedMappings](core/configuration.md#sharedmappings).
+
+## `Could not resolve "node:crypto"`, `"util"` or another Node built-in
+
+The shared package has a separate browser file that the build did not pick. The `browser` condition is not used when the package also has `default`. Point to the browser file with [`fileReplacements`](adapters/esbuild/configuration.md), or leave the entry point out with `skip`. See [Which file a shared entry point bundles](core/sharing.md#which-file-a-shared-entry-point-bundles).
+
+## `Failed to fetch dynamically imported module <url>`
+
+The file at that URL is gone or its server is down. A shared package is served from the remote that built it, so the URL can belong to another team. After a release, keep the old files available. See [Version Resolver](orchestrator/version-resolver.md).
 
 ## I get an error when preparing shared packages. What should I do?
 
@@ -21,40 +41,3 @@ If preparation fails, it's typically because:
 
 Install the [Native Federation DevTools](devtools.md) extension for Chrome or Firefox and open its panel on the running application. The Packages tab lists every shared package with the version that won, whose build serves it, and who ships and uses it, with each declared range checked against it; the Remotes tab shows the same from one remote's point of view, and the Pools tab explains why a remote left its pool. The panel is read-only and needs no permissions.
 
-## How do I deal with CommonJS packages?
-
-The official Angular Package Format has used ESM for years, and all packages created with the Angular CLI follow this standard. Native Federation is built on ESM.
-
-For older CommonJS packages, Native Federation automatically converts them to ESM. Depending on the package, some details may change.
-
-## How do I manually define a package's entry point?
-
-Usually, entry points are auto-detected. If a package doesn't follow standard conventions, you can provide the entry point manually:
-
-```js
-export default withNativeFederation({
-  shared: fromPackageJson({
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: 'auto',
-  }).override({
-    'test-pkg': {
-      packageInfo: {
-        entryPoint: '/path/to/test-pkg/entry.mjs',
-        version: '1.0.0',
-        esm: true,
-      },
-    },
-  }),
-});
-```
-
-When specifying a manual entry point, you also need to provide the `version` and `esm` flag since there may not be a `package.json` nearby.
-
-## How can I speed up package preparation during builds?
-
-Prepared packages are cached in `node_modules/.cache`. Make sure this folder is preserved and reused across subsequent builds — for example, in your CI/CD pipeline. This avoids re-preparing packages that haven't changed.
-
-## How does Native Federation work under the hood?
-
-At runtime, Native Federation uses **Import Maps** — a web standard for mapping module specifiers to URLs. In addition, it uses code at both build time and runtime to provide the full mental model of Module Federation, including shared dependency negotiation and version mismatch handling.
