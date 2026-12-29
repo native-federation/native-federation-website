@@ -56,7 +56,9 @@ ${INTRO}
 
 ${LAYERS_V4}
 
-Documentation for the previous major is indexed separately at ${SITE}/docs/v3/llms.txt.`,
+Documentation for the previous major is indexed separately at ${SITE}/docs/v3/llms.txt.
+
+A preview of the next major (v5, pre-release) is indexed at ${SITE}/docs/v5/llms.txt. Use it only when the project is on v5.`,
 	v3: `# Native Federation (v3 — legacy)
 
 ${INTRO}
