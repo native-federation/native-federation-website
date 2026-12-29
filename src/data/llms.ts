@@ -34,6 +34,14 @@ Read only what your task needs. For any other task, choose a page by its descrip
 - **Remotes that deploy separately:** "Releasing a remote" in [Orchestrator]({orchestrator/getting-started}), "Per-Package Options" in [Sharing Dependencies]({core/sharing}) for version ranges, and "Priority rules" in [Version Resolver]({orchestrator/version-resolver}) for which version wins. Remotes on another origin must send CORS headers. If the host sets \`storage\`, also read "Remote cache override behavior" in Version Resolver. If the remotes share packages that must match, such as \`@angular/*\` or \`react\` and \`react-dom\`, read "Do you need it?" in [Dependency Pooling]({orchestrator/pooling}).
 - **Monorepo with shared libraries:** "sharedMappings" in [federation.config.mjs]({core/configuration}). If its apps deploy separately, also read "Shared mappings" in [Sharing Dependencies]({core/sharing}).
 - **Something fails:** look up the error text or symptom in [Troubleshooting]({faq}).`,
+	v5: `## Where to start
+
+No v5 adapter is published yet, so a v5 build needs a small build script of its own.
+
+- **Try v5:** [Getting Started]({core/getting-started}) has a complete remote, build script and HTML host to copy.
+- **Load v5 remotes, or v4 and v5 remotes together, in a host:** [Orchestrator]({orchestrator/getting-started}).
+- **Move an existing project:** [Migration from v4]({migration}). Upgrade hosts before remotes.
+- **Write an adapter:** [Build Adapters]({core/build-adapters}).`,
 };
 
 const HEADERS: Record<Version, string> = {
@@ -41,7 +49,7 @@ const HEADERS: Record<Version, string> = {
 
 ${INTRO}
 
-This index covers the **v5 preview** of the core package (\`@softarc/native-federation\`) only. It tracks a pre-release and may change before it ships. The current documentation is indexed at ${SITE}/llms.txt.`,
+This index covers the **v5 preview** of the core package (\`@softarc/native-federation\`) and the Orchestrator (\`@softarc/native-federation-orchestrator\`). It tracks a pre-release and may change before it ships. The current documentation is indexed at ${SITE}/llms.txt.`,
 	v4: `# Native Federation (v4)
 
 ${INTRO}
@@ -148,9 +156,11 @@ const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 		'core/getting-started': 'call the core builder from your own build script, without an adapter\'s builder',
 	},
 	v5: {
-		migration: 'upgrade a v4 build to the v5 core: every removed config form with its replacement, and the adapter contract changes',
+		migration: 'upgrade from v4: the order for hosts and remotes, every removed config form with its replacement, and the adapter contract changes',
 		core: 'preview status, why v5, and what the core package does',
-		'core/getting-started': 'install the preview, a minimal config, and the build script with the TypeScript providers',
+		'orchestrator/getting-started':
+			'load v5 and v4 remotes in a host: which quickstart file to use, `initFederation` and `loadRemoteModule`',
+		'core/getting-started': 'try v5 end to end: a remote, a small esbuild adapter, the build script and a plain HTML host',
 		'core/configuration': 'every top-level field on `withNativeFederation`',
 		'core/sharing': '`fromPackageJson`, per-package options, custom entries, pools, chunks and preloading',
 		'core/shared-mappings': 'sharing monorepo libraries: `fromTsConfig`, mapping packages, versions and the hand-written `sharedMappings` object',
@@ -159,8 +169,8 @@ const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 		'core/build-process': 'the `federationBuilder` lifecycle, `NFAdapterOptions` and watch mode',
 		'core/caching': 'how built shared bundles are cached, the cache key and resetting it',
 		'core/build-adapters': 'the `NFBuildAdapter` contract: `NFBundleOptions`, `NFBundleResult` and `sharedCacheKey`',
-		'core/artifacts': 'the v5 `remoteEntry.json` format, the import map and file names',
-		'core/api-reference': 'the exports of the main, /config, /domain, /typescript and /internal entry points',
+		'core/artifacts': 'the v5 `remoteEntry.json` format, `nf-graph.json`, the import map and file names',
+		'core/api-reference': 'the exports of the main, /config, /domain and /internal entry points',
 	},
 	v3: {
 		runtime: '`@softarc/native-federation-runtime` — v3\'s default host runtime',
