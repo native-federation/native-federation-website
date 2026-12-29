@@ -24,22 +24,18 @@ Shared dependencies let a host and its remotes load a library once and reuse it 
 
 ## <a id="from-package-json"></a> `fromPackageJson`
 
-`fromPackageJson(from, base?)` shares the dependencies a `package.json` declares. `from` is the file's path relative to the workspace root; `base` is the config every package gets:
+`fromPackageJson(from, base?)` shares what a `package.json` lists under `dependencies` (not `devDependencies` or `peerDependencies`). `from` is the file's path relative to the workspace root; `base` is the config every package gets:
 
 ```js
 import { withNativeFederation, fromPackageJson } from '@softarc/native-federation/config';
 
 export default withNativeFederation({
   name: 'host',
-  shared: fromPackageJson('package.json', {
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: 'auto',
-  }),
+  shared: fromPackageJson('package.json'),
 });
 ```
 
-Every dependency it reads is declared; the build publishes the ones your code imports (see [What Gets Published](publishing.md)). It leaves out the Native Federation runtime packages: `es-module-shims`, `@softarc/native-federation-orchestrator`, `@softarc/native-federation-runtime` and `vanilla-native-federation`.
+These are the packages that *may* be shared; the build publishes the ones your code imports (see [What Gets Published](publishing.md)). It leaves out the Native Federation runtime packages: `es-module-shims`, `@softarc/native-federation-orchestrator`, `@softarc/native-federation-runtime` and `vanilla-native-federation`.
 
 Pass the builder to `shared` as is. Core reads the files when the build starts, so an edit to `package.json` is picked up on the next build.
 
@@ -56,12 +52,9 @@ Every package starts from one defaults table, whichever way it is declared:
 | `chunks` | `true` |
 | `preload` | `false` |
 
-The `base` you pass to `fromPackageJson` merges onto this table, so `fromPackageJson('package.json')` alone already shares every dependency as a strict singleton:
+The `base` you pass to `fromPackageJson` merges onto this table, so you only write what differs:
 
 ```js
-// The same as the example above
-shared: fromPackageJson('package.json'),
-
 // Every package a non-singleton
 shared: fromPackageJson('package.json', { singleton: false }),
 ```
@@ -73,7 +66,7 @@ The builder has five chainable calls:
 - **`.only(names)`** keeps only these packages.
 - **`.skip(names)`** leaves these packages out.
 - **`.patch(names, cfg)`** merges `cfg` into these packages' config.
-- **`.override({ name: cfg })`** replaces each package's config with its own, starting from the defaults table without the base, and adds the package when the file doesn't declare it.
+- **`.override({ name: cfg })`** replaces each package's config with its own, starting from the defaults table without the base. It also shares a package again that an earlier call removed.
 - **`.custom({ name: cfg })`** shares a single file with no package around it. See [Custom entries](#custom-entries).
 
 ```js
@@ -90,8 +83,8 @@ How names and calls behave:
 
 - **A name is a whole package.** It covers that package and every package under it at a `/`: `'@angular'` covers `@angular/core` and `@angular/common`. A `*` in a name is literal, so write `'@angular'`, not `'@angular/*'`.
 - **Calls apply in the order written**, each on what the calls before it left. Two `.only()` calls keep only the names both list. A `.skip()` after an `.override()` removes the overridden package again, so put `.skip()` first when the override should survive.
-- **`.only` and `.patch` never add a package**; `.override` does.
-- **A typo throws.** A name in `.only`, `.patch` or `.override` that matches no dependency fails the build. `.skip` never checks its names, so one preset skip list can serve every app.
+- **None of these calls share a package your `package.json` files don't declare.** Add it there, or give `.override` a [`packageJson`](#placing-packages).
+- **A typo throws.** A name in `.only`, `.patch` or `.override` that matches no dependency fails the build, and so does an unknown option. `.skip` accepts names that aren't there, so one skip list can serve every app; only a name with a `*` must match.
 - **Names are packages, not entry points.** A subpath such as `'rxjs/ajax'` throws; choose entry points with [`secondaries`](publishing.md#secondaries) on the package.
 - **`.patch` merges `secondaries` deeply**: `prune` and `glob` replace, `include` and `exclude` add up. Any other field, `requiredVersion` included, replaces the earlier value whole.
 
@@ -103,9 +96,9 @@ How names and calls behave:
 shared: fromPackageJson('package.json').skip(['@nx/angular', 'lodash']),
 ```
 
-To leave out a single entry point instead (`rxjs/ajax`), see [Leave an entry point out](publishing.md#secondaries).
+To leave out one entry point (`rxjs/ajax`), see [Leave an entry point out](publishing.md#secondaries).
 
-A skipped package still runs. It isn't extracted into a shared bundle, so each micro frontend that imports it bundles its own copy. To leave out one entry point of a package, exclude it there: `.patch(['lib'], { secondaries: { exclude: ['internal'] } })`.
+A skipped package still runs. It isn't extracted into a shared bundle, so each micro frontend that imports it bundles its own copy.
 
 Skip lists rarely need build tools or `@types/*`: the [import walk](publishing.md#the-walk) leaves out what nothing imports.
 
@@ -113,12 +106,12 @@ Skip lists rarely need build tools or `@types/*`: the [import walk](publishing.m
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `singleton` | `boolean` | `true` | One instance across host and remotes. Needed for libraries with state (Angular, React, zone.js, …). |
-| `strictVersion` | `boolean` | `true` | The runtime throws on a version mismatch instead of warning. |
+| `singleton` | `boolean` | `true` | Share one copy between all remotes that accept its version; `false` keeps a copy per remote. Needed for libraries with state (Angular, React, zone.js, …). |
+| `strictVersion` | `boolean` | `true` | What to do when the shared version is outside this remote's `requiredVersion`. `true`: the remote loads its own copy, so the page has two. `false`: the remote uses the shared version anyway. To make the page fail instead, see the orchestrator's [strict options](../orchestrator/configuration.md#strictness). |
 | `requiredVersion` | `string \| { version?, range?, floor? }` | `'auto'` | The accepted range: `'auto'`, a semver range, or a range derived from the version. See [Versions](versions.md). |
 | `secondaries` | `{ prune?, glob?, include?, exclude? }` | — | Which entry points besides the main one are published. See [secondaries](publishing.md#secondaries). |
 | `build` | `'package' \| 'pool'` | `'package'` | `'package'` builds the package in a bundle of its own; `'pool'` builds the packages of one `pool` label in one bundle. See [Bundles and pools](#bundles). |
-| `pool` | `string` | — | The label `build: 'pool'` groups by. Also published, for the orchestrator's [pooling](/docs/v4/orchestrator/pooling/). |
+| `pool` | `string` | — | The label `build: 'pool'` groups by. Also published, for the orchestrator's [pooling](../orchestrator/pooling.md). |
 | `chunks` | `boolean` | `true` | The package's bundle splits shared code into chunks. See [Code splitting](#chunks). |
 | `shareScope` | `string` | the top-level `shareScope` | The package's share scope. |
 | `preload` | `boolean` | `false` | Fetched once the import map is in place, before anything imports it. See [Preloading](#preloading). |
@@ -140,9 +133,9 @@ shared: fromPackageJson('package.json')
 ```
 
 - `build: 'pool'` without a `pool` label throws. A `pool` label alone changes nothing about bundling; it is published for the orchestrator.
-- The members must agree on `chunks` and on their share scope (the package's own `shareScope`, else the top-level one), or the build throws, naming them.
+- The members must agree on `chunks` and on their share scope (the package's own `shareScope`, else the top-level one), or the build throws, naming them. A package that leaves `chunks` out counts as `true`, so set `chunks: false` on all of them or on none.
 - The pool is one bundle and one cache entry: changing any member rebuilds all of them.
-- The single instance holds while one build serves the whole pool at runtime, which is what the orchestrator's [pooling](/docs/v4/orchestrator/pooling/) aims for.
+- The single instance holds while one build serves the whole pool at runtime, which is what the orchestrator's [pooling](../orchestrator/pooling.md) aims for.
 
 ## <a id="chunks"></a> Code splitting
 
@@ -162,13 +155,13 @@ The exposed modules always split.
 
 ## <a id="preloading"></a> Preloading a shared package
 
-A browser finds a module's imports only after it has fetched the module, so a heavy package can arrive late in a chain of requests. Mark a package that what the remote exposes always needs with `preload: true`, and the orchestrator [fetches it](/docs/v4/orchestrator/configuration/#preloading) as soon as the import map is in place:
+A browser finds a module's imports only after it has fetched the module, so a heavy package can arrive late in a chain of requests. Mark a package that what the remote exposes always needs with `preload: true`, and the orchestrator [fetches it](../orchestrator/configuration.md#preloading) as soon as the import map is in place:
 
 ```js
 shared: fromPackageJson('package.json').patch(['@my-org/charts'], { preload: true }),
 ```
 
-A preloaded package brings its own `initial` chunks: the ones its entry points reach through static imports. Chunks it loads lazily, through `import()`, load when they are needed. A [shared mapping](shared-mappings.md) takes `preload` too.
+The [chunks](artifacts.md#chunks) its entry points reach through static imports are fetched with it. Chunks behind an `import()` load when they are needed. A [shared mapping](shared-mappings.md) takes `preload` too.
 
 ## <a id="custom-entries"></a> Custom entries
 
@@ -197,7 +190,7 @@ A custom entry also takes `singleton`, `strictVersion`, `build`, `pool`, `chunks
     .custom({ joi: { entryPoint: 'node_modules/joi/dist/joi-browser.min.js', version: '17.13.3' } }),
   ```
 
-- **Editing the file.** A custom entry is cached by its path, `esm` and `version`. After editing the file in place, bump its `version` or delete the [cache folder](caching.md).
+- **Editing the file.** A custom entry is cached by its path, `esm` and `version`. After editing the file in place, raise its `version` or delete the [cache folder](caching.md#resetting).
 
 ## <a id="hand-written"></a> Writing `shared` by hand
 
@@ -229,16 +222,13 @@ In a monorepo with a `package.json` per app, name the app's own file: `fromPacka
 
 ## <a id="lookup"></a> Where packages are looked up
 
-The `package.json` files say what is declared. Every package is then looked up **from the workspace root**, as Node resolves it from there, and its installed `package.json` gives the version, the `exports` and the files.
+A package from `fromPackageJson` is looked up from the folder of the `package.json` that declares it, as Node does. So `fromPackageJson('apps/shell/package.json')` finds what is installed in `apps/shell/node_modules`, also with pnpm, and otherwise what is at the workspace root. A [hand-written](#hand-written) key is looked up from the workspace root.
 
-A declared package that isn't installed at the workspace root throws (`Could not resolve 'rxjs' from /ws.`), whether anything imports it or not:
+The installed `package.json` gives the version, the `exports` and the files.
 
-- Leave it out with `.skip(['rxjs'])`, or list it in [`externals`](configuration.md#externals) when the host provides it.
-- With pnpm and no hoisting, a dependency installed only in a sub-project's `node_modules` isn't found. Hoist it (`public-hoist-pattern`), or place it at its `package.json`:
+A declared package that isn't installed throws, whether anything imports it or not. Install it, leave it out with `.skip(['rxjs'])`, or list it in [`externals`](configuration.md#externals) when the host provides it.
 
-  ```js
-  .override({ rxjs: { packageJson: 'apps/shell/node_modules/rxjs/package.json' } })
-  ```
+If other code in the build uses another installed version of the package, the build warns: that code gets the shared version in the browser. Install one version for both.
 
 ## <a id="placing-packages"></a> Packages outside `node_modules`
 
@@ -268,7 +258,10 @@ Because the package's key order decides, a few packages resolve to another file 
 
 ## <a id="commonjs"></a> CommonJS packages
 
-Named imports such as `import { debounce } from 'lodash'` work for shared packages that are still CommonJS: core generates an ESM entry that re-exports the package's named exports.
+Shared packages that are still CommonJS work like ES modules: core generates an ESM entry for them.
+
+- **Named imports**, such as `import { debounce } from 'lodash'`, get the package's exports.
+- **The default import** is `module.exports`. For a package that sets `__esModule`, it is the package's own `default`.
 
 If the package can't be loaded at build time, it stays default-only and the build warns:
 
@@ -280,6 +273,6 @@ module boundary.
 
 ## See also
 
-- [What Gets Published](publishing.md) — the import walk, `secondaries` and the bare-import check.
+- [What Gets Published](publishing.md) — the import walk, `secondaries` and the import checks.
 - [Versions](versions.md) — `requiredVersion` and the version checks.
 - [Sharing Monorepo Libraries](shared-mappings.md) — sharing workspace libraries.

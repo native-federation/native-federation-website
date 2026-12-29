@@ -1,8 +1,8 @@
 # Shared Mappings: sharing monorepo libraries
 
-> Share monorepo libraries with Native Federation v5 — fromTsConfig, mapping packages, versions, secondaries and the hand-written sharedMappings object.
+> Share monorepo libraries with Native Federation v5 — fromTsConfig, mapping packages, bundles, versions, secondaries and the hand-written sharedMappings object.
 
-A shared mapping is a workspace library shared by its import name, usually one your tsconfig maps with `paths`. Each one is built from source into a bundle of its own and published in `remoteEntry.json`, so a host and its remotes load it once.
+A shared mapping is a workspace library shared by its import name, usually one your tsconfig maps with `paths`. Core builds it with your app and publishes it in `remoteEntry.json`, so a host and its remotes load it once.
 
 A **mapping package** is the unit core builds and versions: one `paths` key, or several grouped with `.package()`. On these pages an *entry* is an import name of a mapping, such as `@my-org/ui`.
 
@@ -14,6 +14,8 @@ Libraries installed in `node_modules` are shared through [`shared`](sharing.md);
 - [Choosing what to share: `.only`, `.skip`, `.patch`](#builder-calls)
 - [Grouping libraries into one package: `.package`](#package)
 - [Mapping options](#options)
+- [Building mappings in one bundle](#bundles)
+- [Stylesheets and JSON files](#assets)
 - [Versions](#versions)
 - [Publishing mappings nothing imports](#secondaries)
 - [Writing `sharedMappings` by hand](#hand-written)
@@ -42,12 +44,14 @@ import { withNativeFederation, fromPackageJson, fromTsConfig } from '@softarc/na
 export default withNativeFederation({
   name: 'shell',
   shared: fromPackageJson('package.json'),
-  sharedMappings: fromTsConfig('tsconfig.json', { singleton: true }),
+  sharedMappings: fromTsConfig('tsconfig.json'),
 });
 ```
 
 - **Each `paths` key is one mapping package**, built from its first target, with `base` on it.
-- **Core reads the tsconfig when the build starts**, with TypeScript's own API, so `extends`, `baseUrl` and `${configDir}` mean what they mean to the compiler. A target may be a file, a file without its extension, or a folder (its index file).
+- **The tsconfig is read when the build starts**, by the TypeScript analyzer, so `extends`, `baseUrl` and `${configDir}` mean what they mean to the compiler.
+- **A target may be** a file, a file without its extension, a folder with an index file, or a folder whose `package.json` names an ES module. So a built library (`./dist/ui`) is shared too. One that only has CommonJS is bundled into each importer instead.
+- **A target in `node_modules` is no mapping.** Share that package through [`shared`](sharing.md).
 - **Your imports decide what is published.** A mapping nothing imports is left out, like a shared package. See [What Gets Published](publishing.md).
 - **Without `sharedMappings`, no mapping is shared.** The build logs `No mapping is shared: sharedMappings lists no packages.` A tsconfig without `paths` warns.
 
@@ -56,14 +60,14 @@ export default withNativeFederation({
 The builder's calls take the same names as `fromPackageJson`'s: a name is a `paths` key that covers the keys under it at a `/`, and a `*` in it is literal. Calls apply in the order written.
 
 ```js
-sharedMappings: fromTsConfig('tsconfig.json', { singleton: true })
+sharedMappings: fromTsConfig('tsconfig.json')
   .only(['@my-org'])                         // every key under @my-org
   .skip(['@my-org/legacy'])
   .patch(['@my-org/ui'], { singleton: false }),
 ```
 
 - **`.only(names)`** keeps only these packages. Two `.only()` calls keep what both list.
-- **`.skip(names)`** removes these keys. It never checks its names.
+- **`.skip(names)`** removes these keys. It accepts keys that aren't there.
 - **`.patch(names, cfg)`** merges `cfg` into these packages' config; `secondaries` merges deeply.
 - **A typo throws.** An `.only`, `.patch` or `.package` name that no `paths` key yields fails the build, naming the tsconfig.
 - **Names are whole packages.** A name inside a package, such as a library a `'@my-org/*'` key yields, throws. Give the library a `paths` key of its own, or leave it out with `.patch(['@my-org/*'], { secondaries: { exclude: ['@my-org/table', '@my-org/table/*'] } })`.
@@ -92,7 +96,7 @@ A `*` key needs a `*` in its target: `"@env/*": ["src/env.ts"]` throws, since ev
 ```
 
 ```js
-sharedMappings: fromTsConfig('tsconfig.json', { singleton: true })
+sharedMappings: fromTsConfig('tsconfig.json')
   .package('@my-org/data', { version: '3.0.0' }),
 ```
 
@@ -109,17 +113,43 @@ A mapping package takes the shared-package vocabulary, minus what only applies t
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `singleton` | `true` | One instance across host and remotes. |
-| `strictVersion` | `true` | The runtime throws on a version mismatch. |
+| `singleton` | `true` | Share one copy between host and remotes. |
+| `strictVersion` | `true` | Keep the remote's own copy when the shared version is outside its range; `false` uses the shared one anyway. |
 | `version` | its `package.json` | The exact version the library provides. See [Versions](#versions). |
 | `requiredVersion` | `'auto'` | The accepted range; `'auto'` is `~` on the version, floored (`1.2.3` gives `~1.2.0`). See [Versions](versions.md). |
 | `secondaries` | — | Which entries are published; full names. See [below](#secondaries). |
 | `chunks` | `true` | The package's bundle splits shared code into chunks. |
 | `shareScope` | the top-level `shareScope` | The package's share scope. |
 | `preload` | `false` | Fetched once the import map is in place. See [Preloading](sharing.md#preloading). |
-| `build` | `'package'` | The only value: every mapping package has a bundle of its own. |
+| `build` | `'package'` | `'package'`, `'pool'` or `'all'`. See [below](#bundles). |
+| `pool` | — | The label `build: 'pool'` groups by. Also published, for the orchestrator's [pooling](../orchestrator/pooling.md). |
 
-`pool`, `platform`, `packageJson`, `entryPoint` and `packageInfo` throw on a mapping.
+## <a id="bundles"></a> Building mappings in one bundle
+
+By default every mapping package is a bundle of its own, so saving one library rebuilds only the bundles that need it. With many libraries, or a bundler that starts a compilation per bundle, building them together can be faster:
+
+```js
+sharedMappings: fromTsConfig('tsconfig.json', { build: 'all' })
+  // keep a heavy library in a bundle of its own
+  .patch(['@my-org/charts'], { build: 'package' }),
+```
+
+- **`'all'`** builds every mapping that sets no `build` of its own in one bundle.
+- **`'pool'`** builds the mappings with the same `pool` label in one bundle.
+- Each library keeps its own record and version. Saving one rebuilds the whole bundle it is in.
+- The mappings in one bundle must agree on `chunks`; one that leaves it out counts as `true`. Those in a pool must share one `shareScope` too.
+
+> **Note:** Libraries that import each other in a circle can read each other too early. The build passes, but the page fails with `Class extends value undefined` or `Cannot access 'x' before initialization`. Break the circle, or make the libraries [one package](#hand-written).
+
+## <a id="assets"></a> Stylesheets and JSON files
+
+Only modules are shared. Import a stylesheet or JSON file of a shared library by its relative path; importing it by name (`@my-org/ui/style.css`) fails the build:
+
+```ts
+import '../../../libs/ui/src/style.css';
+```
+
+The stylesheet ends up in the output of each app that imports it. Core doesn't add it to the page; load it yourself.
 
 ## <a id="versions"></a> Versions
 
@@ -129,14 +159,14 @@ Every mapping publishes an exact version, so the orchestrator can tell two build
 2. an explicit `version`;
 3. the first `package.json` with a `version`, walking up from the library's source entry to the workspace root.
 
-A library with none fails the build. One error lists every such library; fix them with a `version` in the workspace root `package.json` (which covers them all), in each library's `package.json`, or in the config:
+A library with none fails the build, and the error lists every such library. Fix them with a `version` in the workspace root `package.json` (which covers them all), in each library's `package.json`, or in the config:
 
 ```js
 sharedMappings: fromTsConfig('tsconfig.json')
   .patch(['@my-org/ui'], { version: '1.0.0' }),
 ```
 
-For a library a `*` key yields, patch the key: `.patch(['@my-org/*'], { version: '1.0.0' })`. `strictVersion: false` relaxes only the runtime check; the version is still needed. In watch mode, a version edit in a library's `package.json` shows after a restart.
+For a library a `*` key yields, patch the key: `.patch(['@my-org/*'], { version: '1.0.0' })`. `strictVersion: false` relaxes only the runtime check; the version is still needed.
 
 ## <a id="secondaries"></a> Publishing mappings nothing imports
 
@@ -153,7 +183,7 @@ sharedMappings: fromTsConfig('tsconfig.json')
 - **`prune: false`** on a `.package()` group publishes all its entries once one is imported.
 - **`exclude`** never publishes the named entries, and wins over everything else.
 
-To publish every mapping, as v4's `ignoreUnusedDeps: false` did:
+To publish every mapping:
 
 ```js
 sharedMappings: fromTsConfig('tsconfig.json', { secondaries: { include: ['*'] } }),

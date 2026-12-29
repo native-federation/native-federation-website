@@ -2,7 +2,7 @@
 
 > How Native Federation v5 sets the version and accepted range of each shared package — requiredVersion, floored ranges, overrides and the build-time version check.
 
-Every shared package and mapping in `remoteEntry.json` carries two fields: `version`, what this build provides, and `requiredVersion`, the range it accepts. The orchestrator compares them across remotes to decide which build serves a package. In v5 one option sets both: `requiredVersion` (a mapping also takes `version`; see [Mappings and custom entries](#mappings)).
+Every shared package and mapping in `remoteEntry.json` carries two fields: `version`, what this build provides, and `requiredVersion`, the range it accepts. The orchestrator [compares them across remotes](../orchestrator/version-resolver.md) to decide which build serves a package. One option sets both: `requiredVersion` (a mapping also takes `version`; see [Mappings and custom entries](#mappings)).
 
 **On this page**
 
@@ -18,7 +18,7 @@ Every shared package and mapping in `remoteEntry.json` carries two fields: `vers
 Leave `requiredVersion` out, or write `'auto'`, and core takes:
 
 - **`version`**: the installed one, read from the package's own `package.json`.
-- **`requiredVersion`**: the range your `package.json` declares, when semver can read it. A declared value that isn't a range (`workspace:*`, `catalog:`, `npm:…`, `file:…`) and a package nothing declares get `~` on the installed version, [floored](#derived-range): 17.3.5 gives `~17.3.0`.
+- **`requiredVersion`**: the range your `package.json` declares, when the installed version fits it. Otherwise it is `~` on the installed version, [floored](#derived-range): 17.3.5 gives `~17.3.0`. That covers a value that isn't a range (`workspace:*`, `catalog:`, `npm:…`, `file:…`), a package nothing declares, and a version outside the declared range, such as a linked library's `0.0.0-watch`.
 
 ```js
 // package.json: "@angular/core": "^21.0.0", installed 21.0.6
@@ -76,13 +76,13 @@ The override must be an exact version. It also builds a package whose `package.j
 
 ## <a id="version-check"></a> The version check
 
-Every range, written, declared or derived, must accept the record's own `version`, as the runtime checks it. A range that doesn't fails the build, naming the package, the version and the range, instead of publishing a record the runtime would refuse or duplicate.
+A range you set in the config must accept the version the build provides, or the build fails:
 
-A common case is a range a sub-project declares while the workspace root installs another version (pnpm without hoisting). Fix it by:
+```
+'rxjs' requires '^8.0.0', which its version 7.8.2 does not satisfy. …
+```
 
-- hoisting the dependency, so the root installs the version in range;
-- installing a version in range at the root;
-- or deriving the range from what is installed: `.patch(['rxjs'], { requiredVersion: { range: '~' } })`.
+Install a version in that range, change the range, or derive one from what is installed: `.patch(['rxjs'], { requiredVersion: { range: '~' } })`.
 
 ## <a id="mappings"></a> Mappings and custom entries
 

@@ -1,17 +1,18 @@
 # Build Artifacts
 
-> The files a Native Federation v5 build writes — the remoteEntry.json v5 format with per-record chunks, importmap.json, file names and the integrity map.
+> The files a Native Federation v5 build writes — remoteEntry.json, importmap.json, nf-graph.json, file names, chunks and integrity hashes.
 
-After `fb.build()`, the `outputPath` holds the files that form the contract between host, remote and runtime: `remoteEntry.json`, `importmap.json`, and the built shared, mapped and exposed modules.
+After `fb.build()`, the `outputPath` holds the files that hosts and remotes load at runtime. Serve that folder as a whole.
 
 ## <a id="output-layout"></a> Output layout
 
 ```
 dist/<project>/
 ├── remoteEntry.json              # what this build publishes, read by the orchestrator
-├── importmap.json                # an import map of everything remoteEntry.json publishes
+├── importmap.json                # the same as an import map, for hosts without the orchestrator
+├── nf-graph.json                 # which file imports what, for devtools
 ├── component.k3J_9xPq2A.js       # an exposed module
-├── _my-org_ui.Hq81_ZbT0c.js      # a shared mapping
+├── _my_org_ui.Hq81_ZbT0c.js      # a shared mapping
 ├── _angular_core.Zp0-4mWqLd.js   # a shared package entry point
 └── chunk-ABCD2345.js             # a chunk
 ```
@@ -20,11 +21,11 @@ dist/<project>/
 
 Core names every file after its content, whatever the bundler called it:
 
-- **Production entries** (shared, mapping, exposed): `<name>.<hash>.js`, the hash taken from the final bytes.
-- **Chunks**: `<filePrefix><hash>.js`, in every build, dev included. `filePrefix` is `chunk-` by default; see [`chunkNames`](configuration.md#chunk-names).
-- **Dev builds**: a shared entry keeps its name across saves that don't change it. Exposed and mapping entries keep their plain names.
+- **Entries** (shared, mapping, exposed): `<name>.<hash>.js`.
+- **Chunks**: `chunk-<hash>.js`, in dev builds too. [`chunkFiles`](configuration.md#chunk-files) changes the prefix.
+- **Dev builds**: exposed and mapping entries keep their plain names, and a shared entry keeps its name across saves that don't change it.
 
-Identical bytes keep one name across builds, and changed bytes always get a new one, so you can serve these files with long-lived cache headers. Only `remoteEntry.json` and `importmap.json` need revalidation.
+In a production build, changed bytes always get a new name, so you can serve these files with long-lived cache headers. `remoteEntry.json`, `importmap.json` and `nf-graph.json` keep their names and must be revalidated.
 
 Core rewrites the imports that point at a renamed file. A plain string that names a file, such as `new URL('./x.js', import.meta.url)`, keeps the bundler's name.
 
@@ -32,27 +33,61 @@ Core rewrites the imports that point at a renamed file. A plain string that name
 
 The remote's public manifest. Hosts fetch it when they load a remote:
 
+```json
+{
+  "$version": "v5",
+  "name": "mfe1",
+  "version": "1.4.0",
+  "shared": [
+    {
+      "packageName": "react",
+      "version": "19.3.1",
+      "requiredVersion": "^19.0.0",
+      "singleton": true,
+      "strictVersion": true,
+      "preload": true,
+      "entries": {
+        "react": "react.N9m8pK3hPS.js",
+        "react/jsx-runtime": "react_jsx_runtime.Rox6tS0Nt8.js"
+      }
+    }
+  ],
+  "exposes": [
+    { "key": "./component", "outFileName": "component.0TljNKvCrU.js" }
+  ],
+  "chunks": {
+    "react-13d95522": { "packages": ["react"], "eager": ["chunk-RE5IFC35.js"] }
+  },
+  "importGraph": "nf-graph.json"
+}
+```
+
+All file names are relative to `remoteEntry.json`. The full format:
+
 ```ts
 interface FederationInfo {
   $version: 'v5';
   name: string;
+  version?: string; // the app's version, when the config sets one
   exposes: ExposesInfo[];
-  shared: DenseSharedInfo[];
-  integrity?: Record<string, string>;
-  buildNotificationsEndpoint?: string;
+  shared: SharedInfo[];
+  chunks?: Record<string, BundleChunks>; // by bundle name
+  chunkImports?: Record<string, string>; // import name → file, only with chunkFiles.relative: false
+  integrity?: Record<string, string>; // file → SRI hash
+  buildNotificationsEndpoint?: string; // dev only
+  importGraph?: string; // 'nf-graph.json'
 }
 
 interface ExposesInfo {
   key: string; // e.g. './component'
-  outFileName: string; // relative to remoteEntry.json
-  chunks?: ChunkMap; // the chunks this module reaches
+  outFileName: string;
   element?: string; // custom-element tag name, when set on the exposes entry
   dev?: { entryPoint: string };
 }
 
-type DenseSharedInfo = {
+interface SharedInfo {
   packageName: string;
-  version: string;
+  version?: string;
   requiredVersion: string;
   singleton: boolean;
   strictVersion: boolean;
@@ -60,97 +95,68 @@ type DenseSharedInfo = {
   pool?: string;
   preload?: true;
   entries: Record<string, string>; // import name → file
-  chunks?: ChunkMap; // the chunks this package reaches
   dev?: { entryPoint: string };
-};
+}
 
-type ChunkMap = Record<string, { file: string; initial?: true }>; // keyed by import name
-```
-
-- **One record per package.** Every shared package and every mapping package has one record, whose `entries` lists each of its published entry points.
-- **Each record lists its own chunks** (see [Chunks](#chunks)).
-- **`shareScope`** is written on each record that has one: the package's own, else the top-level one.
-
-### Example
-
-```json
-{
-  "$version": "v5",
-  "name": "mfe1",
-  "exposes": [
-    {
-      "key": "./component",
-      "outFileName": "component.k3J_9xPq2A.js",
-      "chunks": {
-        "@nf-internal/chunk-ABCD2345": { "file": "chunk-ABCD2345.js", "initial": true }
-      }
-    }
-  ],
-  "shared": [
-    {
-      "packageName": "@angular/core",
-      "version": "21.0.6",
-      "requiredVersion": "^21.0.0",
-      "singleton": true,
-      "strictVersion": true,
-      "entries": {
-        "@angular/core": "_angular_core.Zp0-4mWqLd.js",
-        "@angular/core/rxjs-interop": "_angular_core_rxjs-interop.Bq7tY2nVxe.js"
-      },
-      "chunks": {
-        "@nf-internal/chunk-EFGH6723": { "file": "chunk-EFGH6723.js", "initial": true }
-      }
-    }
-  ]
+interface BundleChunks {
+  packages?: string[];
+  eager?: string[];
+  other?: string[];
+  exposes?: Record<string, string[]>;
 }
 ```
 
+- **One record per package.** Every shared package and every mapping has one record in `shared`, whose `entries` lists each published entry point.
+- **`shareScope`** is the package's own, else the top-level one.
+
 ### <a id="version-marker"></a> The `$version` marker
 
-Every `remoteEntry.json` starts with `$version: "v5"`. It names the manifest format, so the orchestrator and other tools can branch on it. Loading a v5 manifest needs Orchestrator 5.
+`$version: "v5"` names the format of the file, so tools can tell it from older ones. Don't confuse it with `version`, the [version of your app](configuration.md#version). Loading a v5 remote needs [Orchestrator 5](../orchestrator/index.md).
 
 ## <a id="chunks"></a> Chunks
 
-With code splitting on, the bundler splits a bundle into entry files and chunks. Core gives every chunk a bare import name under the import prefix, `@nf-internal/chunk-ABCD2345` by default, and rewrites the imports of it.
+With code splitting on, the bundler splits a bundle into entry files and chunks. The built files import their chunks by relative path (`./chunk-ABCD2345.js`), so chunks need no place in the import map. A chunk belongs to its build and is never shared between applications.
 
-Each exposed module, shared record and mapping record lists in `chunks` every chunk of its own build it reaches:
+`chunks` in `remoteEntry.json` tells the orchestrator which chunks to [preload](../orchestrator/configuration.md#preloading). It has one row per bundle, and a row named `exposed` for all exposed modules:
 
-- A row is keyed by the chunk's import name and names its `file`.
-- `initial: true` marks the chunks reached through static imports alone. Chunks reached only through `import()` are listed without it.
-- A chunk reached by several owners is listed by each. An owner that reaches no chunk has no `chunks`.
+| Field | Content |
+| --- | --- |
+| `packages` | The packages built in this bundle. |
+| `eager` | The chunks to load with the bundle's packages that set [`preload: true`](sharing.md#preloading). |
+| `exposes` | Only in `exposed`: per exposed module, the chunks to load with it. |
+| `other` | Only with [integrity hashes](#integrity): the bundle's remaining scripts, such as lazy chunks. |
 
-A chunk belongs to its build, not to a dependency, so it is never shared between applications: each remote loads its own copy. The orchestrator [preloads](/docs/v4/orchestrator/configuration/#preloading) the `initial` chunks next to an exposed module, and next to a shared package marked [`preload: true`](sharing.md#preloading).
+Only chunks reached through static imports count as `eager`. Chunks behind an `import()` load when they are needed. A bundle with nothing to list has no row.
 
 ## <a id="import-map"></a> `importmap.json`
 
-A standard [import map](https://html.spec.whatwg.org/multipage/webappapis.html#import-maps) with one entry for every specifier `remoteEntry.json` publishes: shared packages, mappings, and every chunk an exposed module or record lists. It is built from the published records, so the two files always agree.
+A standard [import map](https://html.spec.whatwg.org/multipage/webappapis.html#import-maps) with every shared package and mapping in `remoteEntry.json`. A host without the orchestrator can load an exposed module with this map alone; the orchestrator builds its own.
 
-A host without the orchestrator can load an exposed module with this map alone. The orchestrator builds its own import map from `remoteEntry.json`.
-
-Every path is relative to the map itself (`"react": "./react.Zp0-4mWqLd.js"`), so a page can load another build's map and resolve its files from there:
+Every path is relative to the map itself (`"react": "./react.N9m8pK3hPS.js"`), so a page can load another build's map and resolve its files from there:
 
 ```html
 <script type="importmap-shim" src="/shared-libraries/importmap.json"></script>
 ```
 
+## <a id="import-graph"></a> `nf-graph.json`
+
+Says which built file imports what, and which files were built together. It is meant for devtools: loading an app never needs it.
+
+It names your files and packages, so give it the same access rules as your scripts. To leave it out, set [`features.importGraph: false`](configuration.md#feature-flags) or don't deploy the file.
+
 ## <a id="integrity"></a> Integrity map
 
-With [`features.integrityHashes`](configuration.md#feature-flags) on, core hashes every published entry and chunk and writes the digests under a top-level `integrity` map, keyed by file name:
+With [`features.integrityHashes`](configuration.md#feature-flags) on, core hashes every published entry and chunk, lazy ones included, and writes the hashes under a top-level `integrity` map:
 
 ```json
-{
-  "name": "mfe1",
-  "exposes": [ /* … */ ],
-  "shared": [ /* … */ ],
-  "integrity": {
-    "_angular_core.Zp0-4mWqLd.js": "sha384-…",
-    "component.k3J_9xPq2A.js": "sha384-…",
-    "chunk-ABCD2345.js": "sha384-…"
-  }
+"integrity": {
+  "react.N9m8pK3hPS.js": "sha384-…",
+  "component.0TljNKvCrU.js": "sha384-…",
+  "chunk-RE5IFC35.js": "sha384-…"
 }
 ```
 
-The orchestrator copies each entry onto the `integrity` block of the import map it injects, so the browser (or `es-module-shims`) verifies each module before running it. See [Subresource Integrity](/docs/v4/orchestrator/security/).
+The orchestrator copies them onto the import map, so the browser verifies each module before running it. See [Subresource Integrity](../orchestrator/security.md).
 
 ## <a id="output-files"></a> Every file the build wrote
 

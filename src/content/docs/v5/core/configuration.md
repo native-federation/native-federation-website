@@ -1,6 +1,6 @@
 # `federation.config`
 
-> The v5 federation.config reference — name, exposes, shared, sharedMappings, externals, platform, shareScope, chunkNames and feature flags.
+> The v5 federation.config reference — name, version, exposes, shared, sharedMappings, externals, platform, shareScope, chunkFiles and feature flags.
 
 Every host and remote has a `federation.config` that passes its config to `withNativeFederation`. The file can be `.js` or `.mjs`; examples use `.mjs`. This page lists every top-level field. The two big ones, `shared` and `sharedMappings`, have pages of their own: [Sharing Dependencies](sharing.md) and [Sharing Monorepo Libraries](shared-mappings.md).
 
@@ -9,13 +9,14 @@ Every host and remote has a `federation.config` that passes its config to `withN
 - [The `withNativeFederation` helper](#with-native-federation)
 - [Top-level options](#top-level-options)
 - [name](#name)
+- [version](#version)
 - [exposes](#exposes)
 - [shared](#shared)
 - [sharedMappings](#shared-mappings)
 - [externals](#externals)
 - [platform](#platform)
 - [shareScope](#share-scope)
-- [chunkNames](#chunk-names)
+- [chunkFiles](#chunk-files)
 - [Feature flags](#feature-flags)
 - [Common recipes](#recipes)
 
@@ -36,21 +37,22 @@ export default withNativeFederation({
 
 Core reads the `package.json` and tsconfig that `fromPackageJson` and `fromTsConfig` name when the build starts, relative to the workspace root. Pass the builder itself.
 
-A removed v4 field or form throws with its replacement and a link to the [migration guide](../migration.md).
+An unknown option throws, and the error lists the options that go there, so a typo such as `singelton` can't go unnoticed. A removed v4 option throws with its replacement and a link to the [migration guide](../migration.md).
 
 ## <a id="top-level-options"></a> Top-level options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | required | Unique name of this host or remote; also names its build cache folder. |
+| `version` | `string` or `versionFromPackageJson(...)` | — | This app's version, written to `remoteEntry.json`. |
 | `exposes` | `Record<string, string \| { file, element? }>` | `{}` | Public key (e.g. `'./component'`) → file, relative to the workspace root. |
 | `shared` | `fromPackageJson(...)` or `{ packages?, custom? }` | nothing shared | Installed packages to share. See [Sharing Dependencies](sharing.md). |
 | `sharedMappings` | `fromTsConfig(...)` or `{ packages }` | nothing shared | Workspace libraries to share. See [Sharing Monorepo Libraries](shared-mappings.md). |
 | `externals` | `string[]` | `[]` | Specifiers something else provides at runtime. Left bare, never published; they win over `shared` and `sharedMappings`. |
 | `platform` | `'browser' \| 'node'` | `'browser'` | The platform the shared packages resolve and build for. |
 | `shareScope` | `string` | the global scope | The share scope of every package that sets none. |
-| `chunkNames` | `{ importPrefix?, filePrefix? }` | `@nf-internal`, `chunk-` | How chunks are imported and named. |
-| `features` | `{ integrityHashes?, strictImports? }` | see below | [Feature flags](#feature-flags). |
+| `chunkFiles` | `{ prefix?, relative? }` | `'chunk-'`, `true` | How chunk files are [named and imported](#chunk-files). |
+| `features` | `{ integrityHashes?, strictImports?, importGraph? }` | see below | [Feature flags](#feature-flags). |
 
 ## <a id="name"></a> name
 
@@ -59,6 +61,21 @@ The host's or remote's identifier. It is written into `remoteEntry.json`, and it
 `name` is required. The build throws when it is missing or empty, or leaves no folder name (`'_'`, `'@'`). Give every project in the workspace its own name: two configs with one name share a cache folder and rebuild each other's bundles.
 
 Use npm-style names: `'mfe1'`, `'@org/mfe1'` or `'team/mfe1'`.
+
+## <a id="version"></a> version
+
+The version of this host or remote, for tools and people that read `remoteEntry.json`. It has no effect on sharing. Write it yourself, or read it from a `package.json` when the build starts:
+
+```js
+import { withNativeFederation, versionFromPackageJson } from '@softarc/native-federation/config';
+
+export default withNativeFederation({
+  name: 'mfe1',
+  version: versionFromPackageJson('apps/mfe1/package.json'),
+});
+```
+
+The path is relative to the workspace root; without one, it is the root `package.json`. The build throws when the file is missing or has no `version`. Without `version`, `remoteEntry.json` has none.
 
 ## <a id="exposes"></a> exposes
 
@@ -100,8 +117,8 @@ You can also write the object yourself:
 ```js
 shared: {
   packages: {
-    rxjs: { singleton: true },
-    '@angular/core': { singleton: true, strictVersion: true },
+    rxjs: {},
+    '@angular/core': { secondaries: { prune: false } },
   },
 },
 ```
@@ -113,7 +130,7 @@ Without `shared`, nothing is shared and the build logs `Nothing is shared: the c
 `sharedMappings` shares workspace libraries, usually those your tsconfig maps with `paths`:
 
 ```js
-sharedMappings: fromTsConfig('tsconfig.json', { singleton: true }).only(['@my-org']),
+sharedMappings: fromTsConfig('tsconfig.json').only(['@my-org']),
 ```
 
 Without `sharedMappings`, no mapping is shared. See [Sharing Monorepo Libraries](shared-mappings.md).
@@ -150,18 +167,18 @@ One build has one platform; a `platform` on a single package throws. A browser-o
 shareScope: 'team-a',
 ```
 
-## <a id="chunk-names"></a> chunkNames
+## <a id="chunk-files"></a> chunkFiles
 
-Core names every chunk it publishes. Change the defaults when they clash with your own names:
+Core names every chunk `<prefix><hash>.js`, and the built files import chunks by relative path. Most projects can leave this alone:
 
 ```js
-chunkNames: { importPrefix: '@mfe1-internal', filePrefix: 'c-' },
+chunkFiles: { prefix: 'mfe1-' },
 ```
 
-| Field | Default | Rule |
+| Field | Default | Description |
 | --- | --- | --- |
-| `importPrefix` | `'@nf-internal'` | The bare name chunks are imported under. One bare segment, not a Node built-in, and no shared, mapping or external name. |
-| `filePrefix` | `'chunk-'` | What every chunk file name starts with: `<filePrefix><hash>.js`. Letters, digits, `.`, `_` and `-`, not starting with `.`; may be empty. |
+| `prefix` | `'chunk-'` | What every chunk file name starts with. Letters, digits, `.`, `_` and `-`, not starting with `.`; may be empty. |
+| `relative` | `true` | `false` imports chunks by bare name (`chunk-ABCD2345`) through the import map. Only for a host that maintains its own import map and wants to name chunks in it. |
 
 ## <a id="feature-flags"></a> Feature flags
 
@@ -169,11 +186,12 @@ Feature flags live under `features`:
 
 | Flag | Default | Effect |
 | --- | --- | --- |
-| `strictImports` | `true` | A full build fails on a bare import `remoteEntry.json` doesn't declare. Watch rebuilds only warn. See [The bare-import check](publishing.md#bare-import-check). |
-| `integrityHashes` | `false` | Writes an SRI hash for every published file into `remoteEntry.json`. The orchestrator copies them onto the import map so the browser verifies each module before running it. See [Subresource Integrity](/docs/v4/orchestrator/security/). |
+| `strictImports` | `true` | The build fails on an import that won't resolve in the browser, and on a name the shared package doesn't export. `false` only warns. See [The import checks](publishing.md#bare-import-check). |
+| `integrityHashes` | `false` | Writes an SRI hash for every published file into `remoteEntry.json`. The orchestrator copies them onto the import map so the browser verifies each module before running it. See [Subresource Integrity](../orchestrator/security.md). |
+| `importGraph` | `true` | Writes [`nf-graph.json`](artifacts.md#import-graph) for devtools. `false` leaves it out, and deletes one an earlier build wrote. |
 
 ```js
-features: { integrityHashes: true },
+features: { integrityHashes: true, importGraph: false },
 ```
 
 ## <a id="recipes"></a> Common recipes
@@ -229,20 +247,22 @@ Without `shared` and `sharedMappings`, every dependency is bundled into the remo
 ## Full example
 
 ```js
-import { withNativeFederation, fromPackageJson, fromTsConfig } from '@softarc/native-federation/config';
+import {
+  withNativeFederation,
+  fromPackageJson,
+  fromTsConfig,
+  versionFromPackageJson,
+} from '@softarc/native-federation/config';
 
 export default withNativeFederation({
   name: 'shell',
+  version: versionFromPackageJson(),
 
   exposes: {
     './header': './shell/header.ts',
   },
 
-  shared: fromPackageJson('package.json', {
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: 'auto',
-  })
+  shared: fromPackageJson('package.json')
     .skip(['some-dev-only-lib'])
     .patch(['@angular/core'], { secondaries: { prune: false } }),
 

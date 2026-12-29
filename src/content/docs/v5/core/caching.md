@@ -16,7 +16,7 @@ Building every shared package on every build (all of Angular, every time you hit
 
 ## <a id="what-is-cached"></a> What is cached
 
-Only **shared bundles** are cached: your exposed modules and mappings change on every keystroke and are built every time. Each shared package is a bundle of its own, so changing one package rebuilds only its bundle. A [pool](sharing.md#pools) is one bundle and one cache entry: changing any of its members rebuilds all of them.
+Only **shared packages** are cached; your exposed modules and mappings are built from source. Each shared package is a bundle of its own, so changing one package rebuilds only its bundle. A [pool](sharing.md#pools) is one bundle and one cache entry: changing any of its members rebuilds all of them.
 
 ## <a id="cache-location"></a> Cache location
 
@@ -30,10 +30,10 @@ node_modules/.cache/native-federation/<name>/
 
 ```
 node_modules/.cache/native-federation/mfe1/
-├── _angular_core-1a2b3c4d.meta.json
-├── _angular_core-1a2b3c4d/             # the bundle's entry files and chunks
-├── _angular_core-1a2b3c4d.dev.meta.json  # the dev build of the same bundle
-├── _angular_core-1a2b3c4d.dev/
+├── angular_core-1a2b3c4d.meta.json
+├── angular_core-1a2b3c4d/             # the bundle's entry files and chunks
+├── angular_core-1a2b3c4d.dev.meta.json  # the dev build of the same bundle
+├── angular_core-1a2b3c4d.dev/
 ├── rxjs-5e6f7a8b.meta.json
 └── rxjs-5e6f7a8b/
 ```
@@ -46,18 +46,19 @@ A cache hit is decided by a key over everything that changes a bundle's bytes:
 
 - per package: its name, the entry points built, the installed version, its `version` override, the `package.json` it is read from, and for a custom entry its file and `esm` flag;
 - a content signal for each package outside `node_modules` (see below);
-- the core version, the feature flags that change output, and non-default [`chunkNames`](configuration.md#chunk-names);
+- the bundle's `chunks`, the [`externals`](configuration.md#externals), and [`chunkFiles`](configuration.md#chunk-files) when you change it;
+- the core version and [`integrityHashes`](configuration.md#feature-flags);
 - the build adapter's identity and the adapter options that change shared bundles, as the adapter declares them in its [`sharedCacheKey`](build-adapters.md#contract).
 
-Fields that only `remoteEntry.json` reads are outside the key: `requiredVersion`, `singleton`, `strictVersion`, `shareScope`, `pool` and `preload`. Changing one keeps the cache hit; `remoteEntry.json` takes them from the config on every build. The `platform` is part of the bundle name, so a browser and a node build of one app keep separate entries.
+Fields that only `remoteEntry.json` reads are outside the key: `requiredVersion`, `singleton`, `strictVersion`, `shareScope`, `pool` and `preload`. Changing one keeps the cache; `remoteEntry.json` takes them from the config on every build. The same goes for the `strictImports` and `importGraph` flags. The `platform` is part of the bundle name, so a browser and a node build of one app keep separate entries.
 
 Paths in the key are relative to the workspace root, so one workspace checked out at two paths (two CI agents, say) shares the same keys.
+
+Core also checks what a cached bundle holds inside it. After an upgrade of a dependency that was bundled into it, the build logs `Cached <bundle> shared bundle is stale (<reason>), rebuilding.`
 
 ## <a id="linked-packages"></a> Linked and placed packages
 
 A library you are editing through `npm link`, or a package placed outside `node_modules` with [`packageJson`](sharing.md#placing-packages), keeps the same version across builds, so a version-based key alone would serve the first build forever. For every package outside `node_modules`, core adds a content signal from the package folder to the key, so editing the library and rebuilding picks up the change. Packages installed normally are keyed on their version.
-
-A [custom entry](sharing.md#custom-entries) is keyed on its path, `esm` and `version` only. After editing its file in place, bump its `version` or delete the cache folder.
 
 ## <a id="hit-or-miss"></a> Cache hit vs. miss
 
@@ -66,7 +67,7 @@ For each shared bundle, core computes the key and compares it with the bundle's 
 - **Hit**: the adapter isn't called. The cached files are copied into `outputPath`, and the build logs `Checksum of <bundle> matched, re-using the cached shared bundle.`
 - **Miss**: core empties the bundle's folder, has the adapter build it, and writes a new meta file.
 
-A first build, a version bump, a new shared package or a dev/prod switch is a miss for the affected bundles. When the project folder was written by another core minor or another cache layout, core deletes it and starts cold, so expect one cold build per prerelease upgrade.
+A first build, a version bump, a new shared package or a dev/prod switch is a miss for the affected bundles. After an upgrade of core, expect one cold build.
 
 ## <a id="dev-and-prod"></a> Dev and prod caches
 
@@ -74,7 +75,11 @@ A dev build keeps its own entry per bundle (`<bundle>.dev.meta.json` and `<bundl
 
 ## <a id="resetting"></a> Resetting the cache
 
-Deleting the cache folder is always safe; the next build recreates it.
+Deleting the cache folder is always safe; the next build recreates it. Do it after a change core can't see:
+
+- you patched or edited an installed package in place, under the same version;
+- you edited the file of a [custom entry](sharing.md#custom-entries) in place (raising its `version` works too);
+- you changed a linked package that another shared package re-exports.
 
 ```bash
 # every project
@@ -86,14 +91,7 @@ rm -rf node_modules/.cache/native-federation/mfe1
 
 To rebuild one bundle, delete its `.meta.json` and its folder (and the `.dev.*` pair for dev builds).
 
-If a file a meta file lists is missing from the cache folder, the build stops instead of publishing an incomplete output:
-
-```
-Cached artifact 'x.js' recorded in '…/rxjs-5e6f7a8b.meta.json' is missing.
-Delete '…' and rebuild.
-```
-
-Deleting the cache folder is the fix.
+If a cached file is missing, core logs it and rebuilds that bundle by itself.
 
 ## See also
 

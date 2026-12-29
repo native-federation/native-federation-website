@@ -15,7 +15,7 @@ export const VERSION_LABELS: Record<Version, string> = {
 	v3: 'v3',
 };
 
-// The v5 tree documents core only, so it has no top-level getting-started page.
+// The v5 tree has no top-level getting-started page; it opens on the core overview.
 const VERSION_ROOTS: Record<Version, string> = { v5: 'core', v4: 'getting-started', v3: 'getting-started' };
 
 /** The landing page of a version tree: the fallback when a page has no counterpart there. */

@@ -1,14 +1,14 @@
 # What Gets Published
 
-> How Native Federation v5 decides what a remote publishes — the import walk, the secondaries option and the bare-import check that fails a build on a missed import.
+> How Native Federation v5 decides what a remote publishes — the import walk, the secondaries option and the checks that fail a build on an import that won't work in the browser.
 
-`shared` and `sharedMappings` declare what *may* be shared. What a build actually publishes in `remoteEntry.json` follows from what its code imports. This page explains how core follows those imports, how to publish more or less than it finds with `secondaries`, and the check that fails a build when an import would not resolve at runtime.
+`shared` and `sharedMappings` declare what *may* be shared. What a build actually publishes in `remoteEntry.json` follows from what its code imports. This page explains how core follows those imports, how to publish more or less than it finds with `secondaries`, and the checks that fail a build when an import would not work at runtime.
 
 **On this page**
 
 - [The import walk](#the-walk)
 - [Choosing entry points: `secondaries`](#secondaries)
-- [The bare-import check](#bare-import-check)
+- [The import checks](#bare-import-check)
 - [Keeping framework packages whole](#keeping-packages-whole)
 - [Sharing a deep import only](#deep-imports)
 - [Watch mode](#watch-mode)
@@ -22,7 +22,9 @@ When the build starts, core reads the imports of your code and follows them from
 - **A type import marks nothing.** `import type`, `/// <reference>` and imports of `.d.ts` files aren't followed, so a package imported only for its types isn't shared. An asset import (`'pkg/theme.css'`) marks nothing either.
 - **It stops at [externals](configuration.md#externals).** A package that only an external imports isn't shared.
 
-Every declared shared package and mapping the walk reaches is published, with the entry points it reached. A declared package nothing reaches is left out. A build with no exposed module, no `entryPoints` and nothing published regardless of imports throws: there are no imports to follow.
+Every declared shared package and mapping the walk reaches is published, with the entry points it reached. A declared package nothing reaches is left out. A build without exposed modules and `entryPoints` throws, since there are no imports to follow, unless an `include` publishes something.
+
+Imports the walk can't see are bundled into their importer without a message. It doesn't see imports inside files that aren't JavaScript or TypeScript (`.vue`), a worker created with `new Worker(new URL(...))`, or a JSX runtime you set only in the bundler. To share such a package anyway, `include` it as below.
 
 ## <a id="secondaries"></a> Choosing entry points: `secondaries`
 
@@ -48,7 +50,7 @@ Paths are relative to the package: `'.'` is the main entry, `'http'` is `@angula
 .patch(['@angular/common'], { secondaries: { include: ['locales/de', 'locales/fr'] } })
 ```
 
-An exact `include` path must resolve, through an `exports` key or a wildcard export whose file exists, or the build throws. A path with `*` lists nothing on its own: it picks among the entry points the package lists or your code imports. To pick from the files under a wildcard export, add `glob: true`:
+An exact `include` path must be one the package exports, or the build throws. A path with `*` lists nothing on its own: it picks among the entry points the package lists or your code imports. To pick from the files under a wildcard export, add `glob: true`:
 
 ```js
 .patch(['@angular/common'], { secondaries: { glob: true, include: ['locales/*'] } })
@@ -66,7 +68,7 @@ shared: fromPackageJson('package.json', { secondaries: { include: ['*'] } }),
 .patch(['rxjs'], { secondaries: { exclude: ['ajax', 'testing'] } })
 ```
 
-An excluded entry point stays a bare import. When your code imports it anyway, the [bare-import check](#bare-import-check) fails the build and names the `exclude`. Exclude an entry point that fails to build, or one only Node can load.
+An excluded entry point stays a bare import. When your code imports it anyway, the [import checks](#bare-import-check) fail the build and name the `exclude`. Exclude an entry point that fails to build, or one only Node can load.
 
 ### Publish every entry point of a package
 
@@ -80,33 +82,57 @@ A package without `exports` lists only its main entry, plus the paths something 
 
 `.patch` merges `secondaries`: `prune` and `glob` replace the earlier value, `include` and `exclude` add to it. `secondaries` takes only these four fields; any other key throws.
 
-## <a id="bare-import-check"></a> The bare-import check
+## <a id="bare-import-check"></a> The import checks
 
-The browser's import map only has the exact names `remoteEntry.json` declares, while the bundler keeps every subpath of a shared name as a bare import. An entry point that wasn't published therefore builds fine and fails in the browser with "Failed to resolve module specifier".
+A shared package stays a bare import in the built files, and the browser resolves it through the import map. An import of something that isn't published therefore builds fine and fails in the browser. To catch that at build time, core reads every script the build wrote and checks two things.
 
-To catch that at build time, core reads every script the build wrote and checks each bare import against what `remoteEntry.json` declares and the [`externals`](configuration.md#externals). With `features.strictImports` on (the default), a full build fails on an import that won't resolve:
+### Does the import resolve?
+
+Every bare import must be published in `remoteEntry.json` or listed in [`externals`](configuration.md#externals):
 
 ```
-'rxjs/ajax' will not resolve (imported by 'component.Q4XS7K1TAB.js'). …
-1 bare import(s) cannot be resolved from remoteEntry.json (features.strictImports; set it to
+'react-dom/nope' will not resolve (imported by 'c.cqo0ZDaVp5.js'). 'react-dom' is shared, but its
+package.json exports do not export 'nope'. 't/c.tsx' imports it.
+Error: 1 bare import(s) cannot be resolved from remoteEntry.json (features.strictImports; set it to
 false to only warn). See the errors above.
 ```
 
-Each finding names the import, the built files in `outputPath` that import it, and the reason: the entry point is excluded, the package doesn't export it, nothing resolves it, or nothing reached it (with `secondaries.include` as the fix). To fix one:
+Each line names the import, the built file and the reason:
 
-- publish the entry point with `secondaries.include`, or stop excluding it;
-- list it in `externals` when something else provides it at runtime;
-- or import a name that is published.
+| Reason | Fix |
+| --- | --- |
+| The import scan did not reach this entry point | Add it to [`secondaries.include`](#secondaries). |
+| `secondaries.exclude` leaves it out | Remove it from `exclude`, or stop importing it. |
+| The package's `exports` do not export it | Import a name the package exports. |
+| A subpath of a shared mapping | Import the mapping itself, or give the subpath a [`paths` key](shared-mappings.md#from-ts-config). Import a stylesheet or JSON file by its relative path. |
+| A Node.js built-in in a browser bundle | Skip the package that imports it, or set [`platform: 'node'`](configuration.md#platform). |
+| Anything else | Share it, or add it to `externals` when something else provides it. |
 
-Set `features.strictImports: false` to warn instead, for an import resolved some other way or a lazy path that is never taken.
+### Does the package export the name?
 
-These findings fail every full build, whatever `strictImports` says, because they point at a build adapter problem rather than your config: a chunk import that no record lists, a relative import of a file the build didn't publish, and a script core couldn't scan. Report those to your adapter.
+Every name you import from a shared package must exist in the published file:
+
+```
+'react' has no export 'nope' (imported by 'c.KqTYxa6_ZV.js').
+Export a type with `export type`. Otherwise fix the import, or stop sharing the package that lacks
+the export (`.skip`). (features.strictImports; set it to false to only warn)
+```
+
+A common cause is a file that re-exports a type without `export type`. Namespace imports, `import()` and packages that use `export * from` another package aren't checked.
+
+### When the checks fail the build
+
+With [`features.strictImports`](configuration.md#feature-flags) on (the default), a finding fails the build. Set it to `false` to only warn, for example for an import that is resolved some other way.
+
+In a watch session, the build must pass once. After that, unresolved imports only warn and names aren't checked, so a half-written edit doesn't stop the dev loop.
+
+A relative import of a file the build didn't publish, and a script core can't read, fail the build whatever `strictImports` says. They point at the build adapter, not at your config.
 
 ## <a id="keeping-packages-whole"></a> Keeping framework packages whole
 
 Publishing only what is imported keeps `remoteEntry.json` small, but it has one failure mode for framework packages.
 
-Two remotes share `@angular/core`: `mfe1` on 21.0.2 and `mfe2` on 21.0.1. The orchestrator picks `mfe1`'s build to serve `@angular/core`. `mfe1` never imports `@angular/core/rxjs-interop`, so that entry point isn't in its `remoteEntry.json`, while `mfe2` does import it. The orchestrator never serves one package from two builds, so `mfe2` runs all of `@angular/core` from its own build: a second Angular on the page, and an extra download. Rendering `mfe2`'s components inside the host then fails with `NG0203` (see the v4 [Version Resolver](/docs/v4/orchestrator/version-resolver/)).
+Two remotes share `@angular/core`: `mfe1` on 21.0.2 and `mfe2` on 21.0.1. The orchestrator picks `mfe1`'s build to serve `@angular/core`. `mfe1` never imports `@angular/core/rxjs-interop`, so that entry point isn't in its `remoteEntry.json`, while `mfe2` does import it. The orchestrator never serves one package from two builds, so `mfe2` runs all of `@angular/core` from its own build: a second Angular on the page, and an extra download. Rendering `mfe2`'s components inside the host then fails with `NG0203` (see the [Version Resolver](../orchestrator/version-resolver.md)).
 
 `prune: false` publishes every entry point of the package as soon as something imports it:
 
@@ -130,10 +156,4 @@ Core publishes `rxjs/internal/observable/of` because your code imports it. A fil
 
 ## <a id="watch-mode"></a> Watch mode
 
-The import walk runs at the start of a watch session. During the session:
-
-- the bare-import check only warns, so the dev loop keeps running;
-- an import of a declared package that no file imported at the start is bundled into its importer until the next restart;
-- a save rebuilds the exposed modules and every mapping bundle.
-
-Restart the watch session after adding imports of new shared packages, or run a full build to see every check.
+The import walk runs once, at the start of a watch session. When you import a declared package that no file imported at the start, it is bundled into its importer until you restart. Restart after adding such an import; that also runs [every check](#bare-import-check) again.

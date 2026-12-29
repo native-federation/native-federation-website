@@ -1,27 +1,142 @@
 # Migration from v4
 
-> Upgrade a Native Federation v4 build to the v5 core: every removed config form with its replacement, and the adapter contract changes.
+> Move from Native Federation v4 to v5 — first the hosts, then the remotes — with a replacement for every removed option.
 
-This page takes a v4 (4.13) build to the v5 core preview. Every config form v5 removed throws a build error that names its replacement and links to a section below, so you can also start from the error message and follow its link.
-
-- **App authors** edit a `federation.config`: start at [Before you start](#before-you-start), then [For app authors](#app-authors).
-- **Adapter authors** wire core into a bundler, or call `federationBuilder` from a build script of their own: go to [For adapter authors](#adapter-authors).
+This page takes you from v4 (core 4.14, Orchestrator 4.12) to the v5 preview. Upgrade your hosts first: Orchestrator 5 loads v4 and v5 remotes on one page, so the remotes can follow one by one.
 
 > [!WARNING]
-> Right now only core is in the v5 preview. The adapters and the Orchestrator will follow soon; until then, use [v4](/docs/v4/core/) for your apps. Hit a snag migrating? Report it in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
+> v5 is a preview, and no v5 adapter (Angular, esbuild) is published yet. You can upgrade the orchestrator in a host now, but a build that uses an adapter has to stay on [v4](/docs/v4/core/). Hit a snag migrating? Report it in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
 
-## <a id="before-you-start"></a> Before you start
+## <a id="checklist"></a> What applies to you
 
-- **Pin the exact prerelease** the [Overview](core/index.md#preview-status) names, without `^`, `~` or the `next` tag: every prerelease may still change the contract.
+| You have | What to do |
+| --- | --- |
+| A page with `quickstart.mjs` | [Change the URL](#host-install). Do you use `__NF_REGISTRY__`? Also [move to the bus](#registry). |
+| A host that calls `initFederation` | [Update the package](#host-install), [pass the converter](#converter) and [check your options](#host-options). |
+| A Node.js host (SSR) | The same, on Node.js 22 or newer. Do you pass `hostInstances`? See [`hostInstances`](#host-instances). |
+| A remote on v4 | Nothing, until its hosts run Orchestrator 5. Then [upgrade the remote](#remotes). |
+| A `federation.config` | [For app authors](#app-authors): most configs need a few edits. |
+| A build adapter or a build script of your own | [For adapter authors](#adapter-authors). |
+
+If a v5 build throws an error that links to this page, you can also start there: the link opens the section with the replacement.
+
+## <a id="runtime"></a> 1. Upgrade your hosts
+
+Do this before any remote moves to v5. Orchestrator 4 doesn't support v5 remotes: such a remote can fail with `Failed to resolve module specifier`.
+
+### <a id="host-install"></a> Update the orchestrator
+
+With the quickstart, change the URL of the script. This one reads v4 and v3 remotes too, so nothing else changes:
+
+```html
+<script src="https://unpkg.com/@softarc/native-federation-orchestrator@5.0.0-next.4/quickstart.mjs"></script>
+```
+
+With your own host script, install the exact version. On a server it needs Node.js 22 or newer:
+
+```bash
+npm install -E @softarc/native-federation-orchestrator@5.0.0-next.4
+```
+
+### <a id="converter"></a> Keep loading v4 remotes
+
+`initFederation` and `initNodeFederation` read v5 remotes only, unless you pass the converter. Without it, a v4 remote is skipped, with a warning you only see when you [set a `logger`](orchestrator/configuration.md#logging):
+
+```ts
+import { initFederation } from '@softarc/native-federation-orchestrator';
+import { convertV4RemoteEntry } from '@softarc/native-federation-orchestrator/v4';
+
+await initFederation(manifest, {
+  convertLegacyRemoteEntryFn: convertV4RemoteEntry,
+  // …your options
+});
+```
+
+It also converts the host's own `remoteEntry.json`, so a host built with v4 needs it as well. See [Remotes built with Native Federation 4](orchestrator/configuration.md#v4-remotes).
+
+### <a id="host-options"></a> Check your options
+
+TypeScript reports the removed options. In plain JavaScript they are ignored without a warning.
+
+| v4 | v5 |
+| --- | --- |
+| `profile.enableDebugging` | `devtools.preferDevBuilds` |
+| `strict.strictEntryPointCoverage`, `profile.scopeUncoveredEntrypoints` | removed; delete them |
+| `feature.convertFlatSharedInfo` | removed; the converter does this |
+| `exposeStorageGetter` | `devtools.exposeState`. The old name still works. |
+| a transform typed `(entry: RemoteEntry) => RemoteEntry` | the type `TransformRemoteEntry` from `/options`. Read `entries` instead of `outFileName`. See [Transforming remote entries](orchestrator/configuration.md#transforming-remote-entries). |
+
+### <a id="registry"></a> Replace the event registry
+
+`init-registry.mjs`, the `/registry` import and `window.__NF_REGISTRY__` are gone. Use the [communication](/docs/v4/communication/) bus. The quickstart announces `orch.init-ready` on it:
+
+```html
+<!-- v4 -->
+<script src="…/init-registry.mjs"></script>
+<script>
+  window.__NF_REGISTRY__.onReady('orch.init-ready', ({ loadRemoteModule }) => { /* … */ });
+</script>
+
+<!-- v5: load install.js before the quickstart -->
+<script src="https://unpkg.com/@softarc/native-federation-communication@4.0.0/install.js"></script>
+<script>
+  __NF_BUS__.on('orch.init-ready', ({ loadRemoteModule }) => { /* … */ });
+</script>
+```
+
+For your own events, see [Migrating from the registry](/docs/v4/communication/migrating-from-registry/). The bus works with v4 too, so you can make this change first.
+
+### <a id="host-instances"></a> `hostInstances` on Node.js
+
+`hostInstances` takes one form, an object with a `load` function, and needs `hostRemoteEntry`. The old forms are rejected:
+
+| v4 | v5 |
+| --- | --- |
+| `'all'` | `{ load: s => import(s) }` |
+| `{ include: ['@angular/'] }` | `{ load: s => (s.startsWith('@angular/') ? import(s) : undefined) }` |
+| `{ exclude: ['rxjs'] }` | `{ load: s => (s.startsWith('rxjs') ? undefined : import(s)) }` |
+| a map `modules` | `{ load: s => modules[s] }` |
+
+Only packages that the host's `remoteEntry.json` lists as shared singletons are bridged. See [Bridging host singletons](orchestrator/node.md#host-instances).
+
+### <a id="host-behaviour"></a> Good to know
+
+- **A stored cache is dropped once.** With `localStorage` or `sessionStorage`, the first page load fetches every `remoteEntry.json` again. There is nothing to do.
+- **Scripts that read the storage** use `get(key)` with a key from `keys`; the v4 key names are gone. See [Discovering the storage from tools](orchestrator/configuration.md#storage-pointer).
+- **A host that shares only a secondary entry point**, such as `@angular/core/rxjs-interop` without `@angular/core`, serves the package without its root. Publish the root too; see [When the host's build lacks an entrypoint](orchestrator/version-resolver.md#when-the-hosts-build-lacks-an-entrypoint).
+- **An entry URL without a file extension** (`https://example.org/remotes/entry`) counts as a folder, also with a dot in the `cacheTag`. Give it a file name, such as `remoteEntry.json`.
+- **Replaced an adapter through `/sdk`?** The [orchestrator repository](https://github.com/native-federation/orchestrator/blob/v5.0.0-next.4/docs/migration-v5.md#type-changes-on-sdk-and-options) lists the changed types.
+
+## <a id="remotes"></a> 2. Upgrade your remotes
+
+Start when every host that loads the remote runs Orchestrator 5. Then upgrade the remotes in any order; v4 and v5 remotes share packages with each other.
+
+1. **Check the preconditions** under [Before you start](#before-you-start).
+2. **Install v5** and update your [build script](#adapter-authors):
+
+   ```bash
+   npm install -E @softarc/native-federation@5.0.0-next.7 @softarc/native-federation-typescript-analyzer@5.0.0-next.7
+   ```
+
+3. **Update the config**, see [For app authors](#app-authors).
+4. **Build it, and fix what the build reports.** v5 checks more than v4: [imports](#strict-imports), [option names](#other-config) and [versions](#version).
+5. **Deploy** the new `remoteEntry.json` and the files next to it.
+
+When all your remotes run v5, remove `convertLegacyRemoteEntryFn` from the hosts, or load `quickstart-v5.mjs` instead of `quickstart.mjs`.
+
+### <a id="before-you-start"></a> Before you start
+
+- **Use Node.js 22 or newer.**
+- **Pin the exact versions**, without `^`, `~` or the `next` tag: a later prerelease may still change the contract.
 - **One core install.** A config built by one core copy and read by another throws ("Another core copy behind @softarc/native-federation/config is the likely cause"), so make sure one core install serves both your config and your build.
-- **Monorepo libraries are no longer shared by default.** v4 shared every tsconfig `paths` library; v5 shares only what `sharedMappings` lists. See [shared-mappings](#shared-mappings).
-- **Load the output with Orchestrator 5.** `remoteEntry.json` is written as `$version: "v5"`, which Orchestrator 4 can't read. See [Build Artifacts](core/artifacts.md).
 - **Set a unique `name`.** `name` is required and names the build's cache folder, so give every project in the workspace its own.
-- **Expect one cold build.** The shared cache layout changed, so the first build after the upgrade rebuilds every shared bundle.
+- **Monorepo libraries are no longer shared by default.** v4 shared every tsconfig `paths` library; v5 shares only what `sharedMappings` lists. See [shared-mappings](#shared-mappings).
+- **Expect one cold build.** The first build rebuilds every shared bundle.
+- **Shared versions can change.** `fromPackageJson` takes each package from the folder of the `package.json` that declares it, not from the workspace root. Compare the `version` fields in `remoteEntry.json` when your projects have their own `node_modules`.
 
 ## <a id="app-authors"></a> For app authors (`federation.config`)
 
-Most configs need four edits: `shareAll()` becomes `fromPackageJson('package.json')`, `sharedMappings` is added as `fromTsConfig('tsconfig.json')` (or replaces `mappingsFromWorkspace()`), the top-level `skip` goes or moves onto each builder's `.skip()`, and `features.ignoreUnusedDeps` goes. A typical v4 config:
+Almost every removed form throws a build error that names its replacement. Most configs need four edits: `shareAll()` becomes `fromPackageJson('package.json')`, `sharedMappings` is added as `fromTsConfig('tsconfig.json')` (or replaces `mappingsFromWorkspace()`), the top-level `skip` goes or moves onto each builder's `.skip()`, and `features.ignoreUnusedDeps` goes. A typical v4 config:
 
 ```js
 import { withNativeFederation, shareAll } from '@softarc/native-federation/config';
@@ -52,8 +167,6 @@ export default withNativeFederation({
 
 The `rxjs/*` skips can go: v5 publishes the entry points your code imports and nothing else (see [What Gets Published](core/publishing.md)).
 
-> **Note:** **Monorepo?** v4 shared every tsconfig `paths` library unless told otherwise. v5 shares only what `sharedMappings` lists. Add `fromTsConfig('tsconfig.json')` to keep sharing them; see [shared-mappings](#shared-mappings).
-
 In the snippets below, `cfg` on the v4 side stands for your v4 base config, such as `{ singleton: true, strictVersion: true, requiredVersion: 'auto' }`. Those values are the v5 defaults, so the v5 side leaves it out.
 
 | v4 | v5 | Section |
@@ -65,14 +178,15 @@ In the snippets below, `cfg` on the v4 side stands for your v4 base config, such
 | top-level `skip`, RegExp or function skips, `DEFAULT_SKIP_LIST` | each builder's `.skip(['name'])` | [skip-list](#skip-list) |
 | `includeSecondaries`, subpath keys such as `'rxjs/ajax'` | `secondaries: { prune, glob, include, exclude }` | [secondaries](#secondaries) |
 | `features.ignoreUnusedDeps` | removed; `secondaries.include` | [ignore-unused-deps](#ignore-unused-deps) |
+| `version: 'auto'` for the app itself | `versionFromPackageJson()` | [app-version](#app-version) |
 | `packageInfo` | `.custom({ name: { entryPoint, version } })` | [package-info](#package-info) |
-| `version`, `range: 'minor' \| 'patch'` | `requiredVersion`, `range: '^' \| '~'` | [version](#version) |
-| `build: 'default' \| 'separate'` | `'package'` (default) or `'pool'` | [build](#build) |
+| `version` on a package, `range: 'minor' \| 'patch'` | `requiredVersion`, `range: '^' \| '~'` | [version](#version) |
+| `build: 'default' \| 'separate'` | `'package'` (default) or `'pool'`; mappings also `'all'` | [build](#build) |
 | top-level `chunks` | `chunks` per package | [chunks](#chunks) |
 | `platform` on a package | top-level `platform` only | [platform](#platform) |
 | `sharedMappings` array, `mappingsFromWorkspace()`, `features.mappingVersion` | `fromTsConfig('tsconfig.json')` | [shared-mappings](#shared-mappings) |
 | `features.strictImports` off by default | on by default | [strict-imports](#strict-imports) |
-| `features.denseChunking`, `denseExternals`, `synthesizeCjsExports` | removed | [other-config](#other-config) |
+| `features.denseChunking`, `denseExternals`, `synthesizeCjsExports` | removed; always on | [other-config](#other-config) |
 
 ### <a id="shared"></a> `shared`, `shareAll()` and `fromPackageJson()`
 
@@ -103,12 +217,8 @@ shared: fromPackageJson('package.json')
   shared: { packages: { rxjs: { singleton: false } } },
   ```
 
-- **Every package is looked up from the workspace root**, and one that isn't installed there throws (`Could not resolve 'rxjs' from /ws.`), whether anything imports it or not. Leave it out with `.skip(['rxjs'])`, or list it in `externals` when the host provides it. With pnpm and no hoisting, a dependency installed only in a sub-project's `node_modules` throws the same way: hoist it, or place it:
-
-  ```js
-  .override({ rxjs: { packageJson: 'apps/shell/node_modules/rxjs/package.json' } })
-  ```
-
+- **Every package must be installed**, whether anything imports it or not; one that isn't throws (`Could not resolve 'rxjs' from /ws, …`). Leave it out with `.skip(['rxjs'])`, or list it in `externals` when the host provides it.
+- **Packages are looked up from the folder of the `package.json` that declares them**, so a dependency installed only in a sub-project works. Only packages in a hand-written `shared: { packages }` are looked up from the workspace root.
 - **Without `shared`, nothing is shared** (v4 shared every dependency). The build logs `Nothing is shared: the config has no shared.`
 
 ### <a id="share"></a> `share()`
@@ -138,9 +248,9 @@ An `.override` starts the package from the defaults (`singleton` and `strictVers
 `.filter(names)` becomes `.only(names)`, on `fromPackageJson` and `fromTsConfig` alike. Names changed meaning too:
 
 - **A name is a package, not a pattern.** It covers that package and every package under it at a `/`, so a scope is written bare: `'@angular'` covers `@angular/core` and `@angular/common`.
-- **A `*` is literal.** `'@angular/*'` matches nothing: `.only` and `.patch` throw that the name isn't declared, and `.skip` skips nothing. A prefix such as `'lodash*'` has no equivalent; list the packages.
+- **A `*` is literal.** `'@angular/*'` matches nothing, so `fromPackageJson` throws on it in `.only`, `.patch` and `.skip`. In `fromTsConfig` a name with a `*` stands for the `paths` key that is written that way. A prefix such as `'lodash*'` has no equivalent; list the packages.
 - **Two `.only()` calls intersect.** v4 unioned two `.filter()` calls; merge them into one call.
-- **A typo throws.** A name in `.only`, `.patch` or `.override` that matches no dependency fails the build. `.skip` never checks its names, so one preset list can serve every app.
+- **A typo throws.** A name in `.only`, `.patch` or `.override` that matches no dependency fails the build. `.skip` accepts names that aren't there, so one preset list can serve every app.
 
 ```js
 // v4
@@ -167,8 +277,6 @@ Pass a list to read several files; the first file that declares a dependency giv
 ```js
 shared: fromPackageJson(['apps/shell/package.json', 'libs/ui/package.json']),
 ```
-
-The files say what is declared. Every package is still looked up from the workspace root (see [shared](#shared) for pnpm without hoisting).
 
 ### <a id="skip-list"></a> Skip lists
 
@@ -231,7 +339,23 @@ shared: fromPackageJson('package.json', { secondaries: { include: ['*'] } }),
 sharedMappings: fromTsConfig('tsconfig.json', { secondaries: { include: ['*'] } }),
 ```
 
-Or name only what you need: `.patch(['@org/ui'], { secondaries: { include: ['.'] } })` publishes `@org/ui` even when nothing imports it.
+Or name only what you need: `.patch(['lib-a'], { secondaries: { include: ['.'] } })` on `fromPackageJson` publishes `lib-a` even when nothing imports it.
+
+### <a id="app-version"></a> `version: 'auto'` for the app itself
+
+The top-level `version`, the app's own, no longer takes `'auto'`. Pass a string, or read it from a `package.json`:
+
+```js
+import { withNativeFederation, versionFromPackageJson } from '@softarc/native-federation/config';
+
+export default withNativeFederation({
+  name: 'mfe1',
+  version: versionFromPackageJson(), // the workspace root's
+  // version: versionFromPackageJson('apps/mfe1/package.json'),
+});
+```
+
+The path is relative to the workspace root. A `package.json` that is missing or has no `version` fails the build; in v4 it only warned.
 
 ### <a id="package-info"></a> `packageInfo`
 
@@ -272,11 +396,11 @@ See [Custom entries](core/sharing.md#custom-entries).
 
 - **`range: 'minor'` and `'patch'` throw.** Write `'^'` and `'~'`.
 - **Derived ranges are floored.** `{ range: '^' }` on 17.3.5 gives `^17.0.0` (v4: `^17.3.5`); `{ range: '^', floor: false }` keeps `^17.3.5`. The object's default `range` is `'~'`, and it applies to the installed version (or the override), not the declared range.
-- **A range the version doesn't satisfy fails the build**, naming the package, the version and the range. A range a sub-project's `package.json` declares counts too: hoist the dependency, install a version in range, or derive the range from the installed one with `.patch(['rxjs'], { requiredVersion: { range: '~' } })`.
+- **A range you write must fit the version**, or the build fails, naming the package, the version and the range. Install a version in range, or derive the range with `.patch(['rxjs'], { requiredVersion: { range: '~' } })`. A range declared in `package.json` that doesn't fit the installed version is replaced by `~` on that version.
 - **A range semver can't read throws**, and so does `''`: write `'auto'` or a real range. `'auto'` still turns a declared `workspace:*` or `catalog:` into `~` on the installed version.
 - **A package whose `package.json` has no version throws**, naming `requiredVersion: { version }`.
 - **A later `.patch` replaces `requiredVersion` whole.** Write every field you want.
-- The type `AutoRequiredOptions` is now `RequiredVersionOptions`. `setInferVersion()` is a no-op; remove the call.
+- **`setInferVersion()` is gone**; remove the call. The type of the object form is `RequiredVersionConfig`.
 
 See [Versions](core/versions.md) for the full rules.
 
@@ -284,11 +408,12 @@ See [Versions](core/versions.md) for the full rules.
 
 Every package is built in a bundle of its own by default. `build: 'separate'` and `'default'` throw, on shared packages and mappings: leave `build` out.
 
-- **A shared package takes `'package'` (the default) or `'pool'`**; a mapping takes only `'package'`.
+- **A shared package takes `'package'` (the default) or `'pool'`**, which builds the packages with one `pool` label in one bundle.
+- **A mapping also takes `'all'`.** v4 built all mappings in one bundle; `fromTsConfig('tsconfig.json', { build: 'all' })` keeps that. By default each library is now a bundle of its own.
 - **One entry point fails to build?** Leave it out with `secondaries: { exclude: ['<subpath>'] }` instead of giving it a bundle of its own.
 - **`chunks` on a package now applies** to that package's own bundle. Remove it unless you mean it.
-- **Pool members must agree** on `chunks` and on their share scope (the package's own `shareScope`, else the top-level one), or the build throws, naming them.
-- **More bundles cost cold-build time and memory.** `build: 'pool'` (shared) and `.package()` (mappings) put several packages in one bundle.
+- **Packages in one bundle must agree** on `chunks`, and a pool on its share scope, or the build throws, naming them. A package that leaves `chunks` out counts as `true`.
+- **More bundles cost cold-build time and memory.** `build: 'pool'` puts several packages in one bundle.
 
 ```js
 shared: fromPackageJson('package.json')
@@ -344,11 +469,13 @@ sharedMappings: fromTsConfig('tsconfig.json', { singleton: true })
 - **Without `sharedMappings`, no mapping is shared** (v4 shared every `paths` key). The build logs `No mapping is shared: sharedMappings lists no packages.` An array, `[]` included, throws: leave the field out.
 - **Tuples and objects become calls.** `[names, cfg]` becomes `.patch(names, cfg)`; `{ package: 'n', ...cfg }` becomes `.package('n', cfg)`. Calls apply in the order written.
 - **Names are package keys, as in `fromPackageJson`.** `'@org'` covers `@org/ui` and `@org/data`. A typo in `.only`, `.patch` or `.package` throws.
-- **Each `paths` key is its own package and bundle.** v4 grouped `@org/ui/table` and `@org/ui/button` under `@org/ui`; keep them together with `.package('@org/ui')`.
+- **Each `paths` key is its own package and bundle.** v4 grouped `@org/ui/table` and `@org/ui/button` under `@org/ui`; keep them together with `.package('@org/ui')`. To build all libraries in one bundle, as v4 did, see [build](#build).
 - **`features.mappingVersion` throws.** Every mapping publishes an exact version: one you set (`.patch(['@org/ui'], { version: '1.0.0' })`), else the first `package.json` with a `version` from the library up to the workspace root. Libraries without one fail the build in one error that lists them; a `version` in the root `package.json` covers them all.
-- **Mapping `includeSecondaries` becomes `secondaries`, with full names.** `{ keepAll: true }` on a key is `.patch(['<key>'], { secondaries: { include: ['<key>'] } })`; `resolveGlob` is `{ glob: true }`; `skip` is `exclude`. `pool`, `platform`, `packageJson`, `entryPoint` and `packageInfo` throw on a mapping.
+- **Mapping `includeSecondaries` becomes `secondaries`, with full names.** `{ keepAll: true }` on a key is `.patch(['<key>'], { secondaries: { include: ['<key>'] } })`; `resolveGlob` is `{ glob: true }`; `skip` is `exclude`. `platform`, `packageJson`, `entryPoint` and `packageInfo` throw on a mapping.
 - **A `*` key needs a `*` in its path.** `'@env/*': ['src/env.ts']` throws: give the file an exact key, or `.skip(['@env/*'])`.
 - **Two published keys on one file throw**, since a remote importing both would run the file twice: `.skip` one.
+- **Built libraries are shared too.** A `paths` target such as `./dist/ui` counts when the folder's `package.json` names an ES module, so it needs a version as well. A path into `node_modules` is not a mapping: list that package in `shared`.
+- **Import stylesheets and JSON files by relative path.** `import '@org/ui/style.css'` fails the build when `@org/ui` is shared.
 - **A library is a mapping or a shared package.** When both declare it, the mapping wins and `shared` drops it with a warning that names the fix.
 - **A mapping name can be any name** (`@shared`, `~app/utils`). The build fails only on a name that isn't a barrel (a dot in the last segment that isn't a file extension), contains a `:`, or has an empty, `.` or `..` segment.
 
@@ -356,16 +483,23 @@ See [Sharing Monorepo Libraries](core/shared-mappings.md).
 
 ### <a id="strict-imports"></a> Strict imports on by default
 
-`features.strictImports` defaults to `true`: a full build fails on a bare import that `remoteEntry.json` doesn't declare, naming the import, the file that imports it and why it isn't published. Watch rebuilds only warn. Fix the import, publish the entry point (`secondaries.include`), list it in `externals` when something else provides it, or set `features.strictImports: false` to warn only. See [The bare-import check](core/publishing.md#bare-import-check).
+`features.strictImports` was off by default and is now on. The build fails on two things:
+
+- **An import that nothing provides.** The error names the import, the file that imports it and why it isn't published. Fix the import, publish the entry point (`secondaries.include`), or list it in `externals` when something else provides it.
+- **A name the shared package doesn't export** (`'react' has no export 'nope'`). The usual cause is a type that is re-exported without `export type`.
+
+Set `features.strictImports: false` to only warn. In a watch session, once a build has succeeded, unresolved imports only warn and names are not checked. See [The import checks](core/publishing.md#bare-import-check).
 
 ### <a id="other-config"></a> Other config changes
 
-- **`features.denseChunking`, `features.denseExternals` and `features.synthesizeCjsExports` are removed.** The `remoteEntry.json` format the dense flags enabled is now the only one, and CommonJS named exports are always synthesized. Delete the keys; a typed config fails to compile with them.
-- **`features` holds `integrityHashes` and `strictImports`** only.
+- **Unknown options throw**, so a typo no longer goes unnoticed. The error lists the options that exist.
+- **`features.denseChunking`, `features.denseExternals` and `features.synthesizeCjsExports` are removed**: what they did is always on. Delete them; core warns when one is still set, and a typed config fails to compile.
+- **`nf-graph.json`** is a new file next to `remoteEntry.json`, for devtools. It holds the names of your built files and packages. Turn it off with `features: { importGraph: false }`.
+- **The default import of a CommonJS package** is its `module.exports`, or its own `default` when it sets `__esModule`. Remove workarounds such as `lib.default ?? lib`. See [CommonJS packages](core/sharing.md#commonjs).
 - **Externals win.** A `shared` or `sharedMappings` name that an `externals` entry matches is dropped (not walked, built or published) with one warning; the walk stops at externals.
 - **Only value imports count.** A package imported only as a type (`import type`, `/// <reference>`) is no longer published.
 - **`exports` conditions are read in the package's own key order** for the build's platform, and a string `browser` field is read on browser builds. A few packages resolve to a different file than in v4; pin one with `.skip(['joi']).custom({ joi: { entryPoint, version } })`.
-- **`chunkNames`** is new: `{ importPrefix, filePrefix }` (defaults `@nf-internal` and `chunk-`).
+- **Chunks are imported by relative path**, so they no longer need the import map. [`chunkFiles`](core/configuration.md#chunk-files) sets their file names.
 
 ## <a id="adapter-authors"></a> For adapter authors
 
@@ -383,15 +517,18 @@ await federationBuilder.build();
 
 // v5
 const fb = await federationBuilder.init({ options, adapter });
-await esbuild.build({ external: fb.bareImports /* … */ });
+await esbuild.build({ external: [...fb.bareImports] /* … */ });
 await fb.build();
+await fb.close();
 ```
 
-The first `build()` after every `init` is a full build.
+- `federationBuilder` itself has only `init`. Every `init` returns a new builder, and each needs an adapter instance of its own.
+- Builds are full until one succeeds. After that, `modifiedFiles: []` means nothing changed; leave it out for a full build.
+- The low-level functions (`setBuildAdapter`, `normalizeFederationOptions`, `buildForFederation` and the like) are [gone](#renamed-exports).
 
 ### <a id="adapter-options"></a> `NFAdapterOptions`
 
-`FederationOptions` is now `NFAdapterOptions` (the old name stays as a deprecated alias): `{ workspaceRoot, outputPath, federationConfig, tsConfig?, entryPoints?, dev?, cacheRoot?, buildNotificationsEndpoint?, navigator?, analysis? }`.
+`FederationOptions` is now `NFAdapterOptions` (the old name stays as a deprecated alias): `{ workspaceRoot, outputPath, federationConfig, analyzer?, entryPoints?, dev?, cacheRoot?, buildNotificationsEndpoint? }`.
 
 | Removed v4 field | v5 |
 | --- | --- |
@@ -401,29 +538,29 @@ The first `build()` after every `init` is a full build.
 | `watch`, `watchLinkedDeps` | adapter-side; feed the watcher from `fb.inputs` and `linkedSharedDirs(config)` |
 | `buildNotifications` | pass `buildNotificationsEndpoint` while notifications are on |
 | `packageJson` | name the file in `fromPackageJson(from)` |
+| `tsConfig` | pass it to the [analyzer](#providers) |
 
-- `tsConfig` resolves against `workspaceRoot` only, and a missing file throws.
-- Every `entryPoints` file starts the import walk, next to the exposed modules, and a missing one throws. Pass every file your bundler builds with `fb.bareImports`, the host's `main.ts` included.
+Every `entryPoints` file starts the import walk, next to the exposed modules, and a missing one throws. Pass every file your bundler builds with `fb.bareImports`, the host's `main.ts` included.
 
-### <a id="providers"></a> Pass the TypeScript providers
+### <a id="providers"></a> Pass the analyzer
 
-Core reads tsconfig `paths` and imports through providers the adapter passes. Import them from the new entry point and pass them uncalled:
+Core no longer reads TypeScript itself. Install `@softarc/native-federation-typescript-analyzer`, in the same version as core, and pass it with the tsconfig your build compiles with:
 
 ```js
-import { typescriptAnalysis, typescriptNavigator } from '@softarc/native-federation/typescript';
+import { typescriptAnalyzer } from '@softarc/native-federation-typescript-analyzer';
 
 const fb = await federationBuilder.init({
-  options: { /* … */ navigator: typescriptNavigator, analysis: typescriptAnalysis },
+  options: { /* … */ analyzer: typescriptAnalyzer({ tsConfig: 'tsconfig.json' }) },
   adapter,
 });
 ```
 
-Without them the build throws when one is first needed, naming the missing field.
+JavaScript projects need it too; leave out `tsConfig` when there is none. Without an analyzer, a build that shares anything throws `… needs NFAdapterOptions.analyzer, and the adapter passed none`. See [The analyzer](core/build-process.md#analyzer).
 
 ### <a id="cache-key"></a> `sharedCacheKey` and the cache
 
-- `externalsCacheKey` is renamed `sharedCacheKey` and is **required**. `setBuildAdapter` and `init` throw without it; an adapter still setting the old name gets a message naming the rename.
-- Core owns the cache. `createFederationCache`, `bundlerCache` and the cache argument of `normalizeFederationOptions` are gone. Pass the folder as `cacheRoot` (default `node_modules/.cache/native-federation`); core keeps its files under `<cacheRoot>/<name>` and empties that folder on a core version change, so keep compiler caches outside it.
+- `externalsCacheKey` is renamed `sharedCacheKey` and is **required**. `init` throws without it, and names the rename when an adapter still sets the old name. Put the version of your adapter in it.
+- Core owns the cache. `createFederationCache` and `bundlerCache` are gone; keep the state of your bundler in the adapter. Pass the folder as `cacheRoot` (default `node_modules/.cache/native-federation`); core keeps its files under `<cacheRoot>/<name>` and empties that folder on a core version change, so keep compiler caches outside it.
 
 ### <a id="bundle-options"></a> `setup()` takes `NFBundleOptions`
 
@@ -437,9 +574,12 @@ Without them the build throws when one is first needed, naming the missing field
 | `tsConfigPath`, `dev`, `watch` | take them when the adapter is created |
 | `hash` | build unhashed; core names the files |
 | `isMappingOrExposed`, `optimizedMappings` | read `kind` |
+| `chunks` | always set |
 | `platform` | set on shared bundles only |
 
-Bundle names are opaque (`<segment>-<8 hex>`), so treat the `name` passed to `setup`, `build`, `dispose` and `cacheData` as a key only.
+Bundle names are opaque, so treat the `name` passed to `setup`, `build`, `dispose` and `cacheData` as a key only.
+
+Your adapter must also keep `bareImports` bare, `require()` calls included, and replace `process.env.NODE_ENV`. See [What the output must look like](core/build-adapters.md#output-rules).
 
 ### <a id="bundle-result"></a> `build()` returns `NFBundleResult`
 
@@ -451,14 +591,14 @@ type NFBundleOutput =
   | { fileName: string; kind: 'chunk' | 'asset' };
 ```
 
-A module imported only dynamically is a `chunk`. `inputs` lists the absolute paths whose change can change the bundle (it may be empty). Core throws on a result it can't read: a duplicate `entry`, an `outName` with no output, a relative path, a file outside `outdir`, and so on.
+A module imported only dynamically is a `chunk`. `inputs` lists the absolute paths whose change can change the bundle, config files such as the tsconfig included. Core throws on a [result it can't use](core/build-adapters.md#bundle-result).
 
 ### <a id="renamed-exports"></a> Renamed and removed exports
 
 | v4 | v5 |
 | --- | --- |
-| `getExternals(config)` | `getBareImports(config)` |
-| `federationBuilder.externals` | `fb.bareImports` |
+| `federationBuilder.externals`, `getExternals(config)` | `fb.bareImports` |
+| `federationBuilder.build()`, `.close()` and the accessors | the same on the builder `init` returns |
 | `ExternalConfig` | `DependencyConfig` |
 | `SharedExternalsConfig` | `SharedDependenciesConfig` (`{ packages?, custom? }`) |
 | `PackageJsonExternalsBuilder` | `PackageJsonDependenciesBuilder` |
@@ -467,10 +607,20 @@ A module imported only dynamically is a `chunk`. `inputs` lists the absolute pat
 | `matchesExternal` (`./internal`) | `matchesName` |
 | `createMappingImportResolver` (`./internal`) | `fb.createMappingImportResolver()` |
 | `WatchSources` | `fb.inputs` |
-| `createFederationCache`, `NFAdapterInput`, `densifyExternals`, `toDenseSharedInfoFormat`, `writeImportMap`, `inferProjectPath`, `getChecksum`, `findRootTsConfigJson` | removed |
+| `setBuildAdapter`, `normalizeFederationOptions`, `buildForFederation`, `rebuildForFederation`, `bundleExposedAndMappings`, `writeFederationInfo` | `federationBuilder.init()` and the builder |
+| `createFederationCache`, `NFAdapterInput`, `densifyExternals`, `toDenseSharedInfoFormat`, `writeImportMap`, `inferProjectPath`, `getChecksum`, `hashFile`, `findRootTsConfigJson`, `setInferVersion`, `ArtifactInfo`, `FederationManifest`, `ChunkInfo`, `BuildNotificationOptions`, `NormalizedFederationOptions` | removed |
+| the entry point `/internal/browser` | removed |
 
 See the [API Reference](core/api-reference.md) for every v5 export.
 
-## <a id="runtime"></a> Runtime: Orchestrator 5
+### <a id="remote-entry"></a> Code that reads `remoteEntry.json`
 
-A v5 `remoteEntry.json` has one record per package, each with its own `entries` and `chunks`, and no top-level `chunks`. Loading it needs Orchestrator 5; the [v4 Orchestrator docs](/docs/v4/orchestrator/) describe the current release. See [Build Artifacts](core/artifacts.md) for the format.
+| v4 | v5 |
+| --- | --- |
+| `$version` is `"v4"` or missing | `"v5"` |
+| `shared[].outFileName` | `shared[].entries`: every import name of the package, mapped to its file |
+| `shared[].bundle`, `exposes[].chunks` | gone; see `chunks` |
+| `chunks`: a list of files per bundle | an object per bundle: `packages`, `eager`, `other`, and `exposes` for the exposed modules |
+| chunks as `@nf-internal/…` names | relative imports; bare names only with `chunkFiles: { relative: false }`, listed in `chunkImports` |
+
+See [Build Artifacts](core/artifacts.md) for the format.

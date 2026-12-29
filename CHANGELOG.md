@@ -8,6 +8,7 @@ Repo: https://github.com/native-federation/native-federation-core
 
 | Date       | Version | Commit    |
 | ---------- | ------- | --------- |
+| 2026-12-29 | `5.0.0-next.7` | `e2cd767` |
 | 2026-12-19 | `4.14.0` | `c63f7f3` |
 | 2026-12-09 | `4.13.0` | `1cbf5e7` |
 | 2026-11-28 | `4.12.0` | `2c01488` |
@@ -22,6 +23,7 @@ Repo: https://github.com/native-federation/orchestrator
 
 | Date       | Version | Commit    |
 | ---------- | ------- | --------- |
+| 2026-12-29 | `5.0.0-next.4` | `beccc9c` |
 | 2026-12-23 | `4.12.0` | `ff2f90f` |
 | 2026-12-19 | `4.11.0` | `09ce159` |
 | 2026-11-11 | `4.10.0` | `42907fb` |
