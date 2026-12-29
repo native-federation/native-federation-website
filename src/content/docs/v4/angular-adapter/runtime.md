@@ -131,7 +131,7 @@ For dynamic hosts, the manifest is just a JSON object mapping remote name → `r
 
 Swap it per environment by deploying a different `federation.manifest.json` alongside the shell — no rebuild required. The schematic generates it for `dynamic-host` projects only, under `public/` if the project has a public folder, otherwise under `src/assets/` — and passes the matching relative path (`federation.manifest.json` or `assets/federation.manifest.json`) to `initFederation`, which resolves against the document — so the shell survives a sub-path deploy.
 
-> **Note:** The remote-entry URLs inside the manifest may be absolute (production CDN) or relative (local dev or same-origin deploys). For Angular SSR the same manifest is consumed server-side by the orchestrator's [`/node` entry](../orchestrator/node.md); see [SSR & Hydration](ssr.md).
+> **Note:** The remote-entry URLs inside the manifest may be absolute (production CDN) or relative (local dev or same-origin deploys). For Angular SSR the same manifest is consumed server-side by the orchestrator's [`/node` entry](../orchestrator/node.md), which needs absolute URLs; see [SSR & Hydration](ssr.md).
 
 ## Wiring the Result Into Angular
 
