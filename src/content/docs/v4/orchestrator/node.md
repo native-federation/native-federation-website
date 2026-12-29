@@ -37,19 +37,24 @@ After that, any bare specifier matching the import map — whether produced by `
 
 ## Manifest and remote sources
 
-Both the manifest and individual `remoteEntry.json` URLs can be:
+The manifest and `hostRemoteEntry` can be:
 
 - A plain http(s) URL — fetched via the global `fetch`.
 - A `file://` URL — read via `fs/promises`.
-- A bare filesystem path (absolute or relative to `process.cwd()`) — read via `fs/promises`. The orchestrator converts bare paths to `file://` URLs via `pathToFileURL` before handing them to the resolver.
+- A bare filesystem path (absolute or relative to `process.cwd()`) — read via `fs/promises`. The orchestrator converts a bare `hostRemoteEntry` path to a `file://` URL via `pathToFileURL`.
+
+The remote URLs inside the manifest must be http(s) or `file://` URLs, both in a manifest file and in an object. A path does not work there: the remote's modules don't resolve through the import map.
 
 You can also pass the manifest as a JavaScript object to skip the load step entirely:
 
 ```js
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 await initNodeFederation(
   {
     'team/remote-a': 'https://cdn.example.com/remote-a/remoteEntry.json',
-    'team/remote-b': './dist/browser/remote-b/remoteEntry.json',
+    'team/remote-b': pathToFileURL(resolve('dist/browser/remote-b/remoteEntry.json')).href,
   },
   {
     hostRemoteEntry: 'file:///app/dist/browser/remoteEntry.json',
@@ -57,7 +62,7 @@ await initNodeFederation(
 );
 ```
 
-The manifest, its entries and the host entry can be pinned to an SRI hash the same way as in the browser, with a path in place of a URL where you like:
+The manifest, its entries and the host entry can be pinned to an SRI hash the same way as in the browser. The host entry can be a path here too:
 
 ```js
 await initNodeFederation(
@@ -199,11 +204,10 @@ The deprecated package can be replaced one-for-one.
 - import { initNodeFederation } from '@softarc/native-federation-node';
 + import { initNodeFederation } from '@softarc/native-federation-orchestrator/node';
 
-  await initNodeFederation({
+- await initNodeFederation({
 -   remotesOrManifestUrl: './dist/browser/federation.manifest.json',
 -   relBundlePath: '../browser',
-+ });
-+
+- });
 + await initNodeFederation('./dist/browser/federation.manifest.json', {
 +   hostRemoteEntry: './dist/browser/remoteEntry.json',
 + });
@@ -249,9 +253,11 @@ The Node entry is also handy as a way to load federated modules from a test runn
 
 ```js
 import { initNodeFederation } from '@softarc/native-federation-orchestrator/node';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const { loadRemoteModule } = await initNodeFederation(
-  { 'team/remote-a': './dist/browser/remote-a/remoteEntry.json' },
+  { 'team/remote-a': pathToFileURL(resolve('dist/browser/remote-a/remoteEntry.json')).href },
   { hostRemoteEntry: './dist/browser/remoteEntry.json' }
 );
 
