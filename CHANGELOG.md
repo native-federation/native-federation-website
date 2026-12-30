@@ -56,6 +56,7 @@ Repo: https://github.com/native-federation/esbuild-adapter
 
 | Date       | Version | Commit    |
 | ---------- | ------- | --------- |
+| 2026-12-30 | `5.0.0-next.0` | `00bbe6d` |
 | 2026-12-19 | `4.6.0` | `7f896eb` |
 | 2026-11-28 | `4.5.0` | `f33bfd3` |
 | 2026-10-30 | `4.3.0` | `93a6deb` |

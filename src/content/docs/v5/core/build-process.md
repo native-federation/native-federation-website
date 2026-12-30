@@ -2,7 +2,7 @@
 
 > The federationBuilder lifecycle — init, build and close — with its options, a watch script, the builder's accessors and dev-mode build notifications.
 
-`federationBuilder` is the entry point of a core build. An adapter calls it for you; you call it yourself in a build script of your own. It wraps the build in three calls: `init`, `build` and `close`.
+`federationBuilder` is the entry point of a core build. The esbuild adapter's `runEsBuildBuilder` calls it for you, watch mode included; you call it yourself in a build script of your own. It wraps the build in three calls: `init`, `build` and `close`.
 
 ## <a id="lifecycle"></a> Lifecycle
 
@@ -13,7 +13,43 @@
 
 Every `init` returns a new builder, so one process can hold several. Give each its own adapter instance, `name` and `outputPath`. The config is read once per process: restart after you edit it.
 
-For complete scripts, see Getting Started: [a remote](getting-started.md#build-script), or [a host or remote with a bundle of its own](getting-started.md#own-build).
+### <a id="own-build"></a> A project with its own bundle
+
+An app with a `main.ts` runs its own bundler between `init` and `build`:
+
+```js
+import * as esbuild from 'esbuild';
+import { federationBuilder } from '@softarc/native-federation';
+import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
+import { typescriptAnalyzer } from '@softarc/native-federation-typescript-analyzer';
+
+const workspaceRoot = import.meta.dirname;
+const tsConfig = 'tsconfig.json';
+
+const fb = await federationBuilder.init({
+  options: {
+    workspaceRoot,
+    outputPath: 'dist/shell',
+    federationConfig: 'shell/federation.config.mjs',
+    entryPoints: ['shell/main.ts'],
+    analyzer: typescriptAnalyzer({ tsConfig }),
+  },
+  adapter: createEsBuildAdapter({ plugins: [] }, { workspaceRoot, tsConfig }),
+});
+
+await esbuild.build({
+  entryPoints: ['shell/main.ts'],
+  outdir: 'dist/shell',
+  bundle: true,
+  format: 'esm',
+  external: [...fb.bareImports],
+});
+
+await fb.build();
+await fb.close();
+```
+
+Install `esbuild` and `@softarc/native-federation-typescript-analyzer` for this, the analyzer in the same version as core. A host that exposes nothing must list its `main.ts` in `entryPoints`: core follows the imports from there to decide what to publish.
 
 ## <a id="adapter-options"></a> The `NFAdapterOptions` object
 
@@ -79,7 +115,7 @@ await fb.build({
 
 ### <a id="watching"></a> A watch script
 
-Core ships a watcher and a queue in `@softarc/native-federation/internal`. This script rebuilds the remote of [Getting Started](getting-started.md), with the same [`esbuild-adapter.mjs`](getting-started.md#adapter):
+Core ships a watcher and a queue in `@softarc/native-federation/internal`. `runEsBuildBuilder` uses them when you pass `watch: true`. In a script of your own, this rebuilds the remote of [Getting Started](getting-started.md):
 
 ```js
 import { federationBuilder } from '@softarc/native-federation';
@@ -92,19 +128,20 @@ import {
   syncNfFileWatcher,
 } from '@softarc/native-federation/internal';
 import { typescriptAnalyzer } from '@softarc/native-federation-typescript-analyzer';
-import { createEsbuildAdapter } from './esbuild-adapter.mjs';
+import { createEsBuildAdapter } from '@softarc/native-federation-esbuild';
 
 const workspaceRoot = import.meta.dirname;
+const tsConfig = 'tsconfig.json';
 
 const fb = await federationBuilder.init({
   options: {
     workspaceRoot,
     outputPath: 'dist/mfe1',
     federationConfig: 'mfe1/federation.config.mjs',
-    analyzer: typescriptAnalyzer(),
+    analyzer: typescriptAnalyzer({ tsConfig }),
     dev: true,
   },
-  adapter: createEsbuildAdapter({ workspaceRoot, dev: true }),
+  adapter: createEsBuildAdapter({ plugins: [] }, { workspaceRoot, tsConfig, dev: true }),
 });
 
 const queue = new RebuildQueue();

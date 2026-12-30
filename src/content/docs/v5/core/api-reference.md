@@ -65,4 +65,4 @@ Types:
 | --- | --- |
 | `typescriptAnalyzer({ tsConfig? })` | Reads imports, exports and tsconfig `paths` with the TypeScript compiler. Pass the result as `NFAdapterOptions.analyzer`. See [The analyzer](build-process.md#analyzer). |
 
-> **Note:** Application developers rarely import from this package's build API: an [adapter](build-adapters.md) does it for them. No v5 adapter is published yet, so [Getting Started](getting-started.md) uses the build API directly.
+> **Note:** Application developers rarely import from this package's build API: an adapter does it for them. See [Getting Started](getting-started.md).
