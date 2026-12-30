@@ -4,7 +4,7 @@
 
 Core ships no bundler. It plans the bundles (what is shared, mapped and exposed), hands each one to a **build adapter**, and processes what comes back: naming, import rewriting, integrity, `remoteEntry.json`. This page is the contract an adapter implements.
 
-> **Note:** This page is for adapter authors. [Getting Started](getting-started.md#adapter) has a complete esbuild adapter of about 100 lines that follows this contract; read it next to this page. Porting an adapter from v4? See [Migration → For adapter authors](../migration.md#adapter-authors).
+> **Note:** This page is for adapter authors. The [esbuild adapter](https://github.com/native-federation/esbuild-adapter/tree/v5.0.0-next.0/src/lib) follows this contract; read its source next to this page. Porting an adapter from v4? See [Migration → For adapter authors](../migration.md#adapter-authors).
 
 ## <a id="contract"></a> The contract
 
@@ -150,7 +150,7 @@ const isBare = specifier => {
 };
 ```
 
-A CommonJS package may `require()` a shared one, and the browser has no `require`. Turn such a call into an import that gives back what `require()` would: `module.exports` for a plain CommonJS package, otherwise the whole module. The esbuild adapter does this in its `shared-require` loader.
+A CommonJS package may `require()` a shared one, and the browser has no `require`. Turn such a call into an import that gives back what `require()` would: `module.exports` for a plain CommonJS package, otherwise the whole module. The esbuild adapter does this in its [`commonjs-plugin.ts`](https://github.com/native-federation/esbuild-adapter/blob/v5.0.0-next.0/src/lib/esbuild/commonjs-plugin.ts).
 
 ### <a id="mapping-imports"></a> Mapping imports
 
@@ -160,11 +160,9 @@ For a bundle core doesn't build, such as the app build, take a resolver from `fb
 
 ## <a id="skeleton"></a> Test your adapter
 
-Start from [`esbuild-adapter.mjs`](getting-started.md#adapter) and replace the esbuild calls. A green build is no proof that the output runs: load it in a browser once, with a CommonJS package such as `react-dom` shared.
+A green build is no proof that the output runs: load it in a browser once, with a CommonJS package such as `react-dom` shared.
 
 ## <a id="reference-adapters"></a> Existing adapters
 
-No published adapter supports v5 yet. These show how the v4 ones are built:
-
-- [`@softarc/native-federation-esbuild`](/docs/v4/adapters/esbuild/) — the reference adapter, a thin wrapper over esbuild.
-- [`@angular-architects/native-federation`](/docs/v4/angular-adapter/) — the Angular adapter, which plugs into the Angular CLI builders.
+- [`@softarc/native-federation-esbuild`](https://github.com/native-federation/esbuild-adapter/tree/v5.0.0-next.0) — the reference adapter for v5, a thin wrapper over esbuild.
+- [`@angular-architects/native-federation`](/docs/v4/angular-adapter/) — the Angular adapter, which plugs into the Angular CLI builders. It still runs on v4.

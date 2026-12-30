@@ -5,7 +5,7 @@
 This page takes you from v4 (core 4.14, Orchestrator 4.12) to the v5 preview. Upgrade your hosts first: Orchestrator 5 loads v4 and v5 remotes on one page, so the remotes can follow one by one.
 
 > [!WARNING]
-> v5 is a preview, and no v5 adapter (Angular, esbuild) is published yet. You can upgrade the orchestrator in a host now, but a build that uses an adapter has to stay on [v4](/docs/v4/core/). Hit a snag migrating? Report it in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
+> v5 is a preview. The orchestrator, core and the esbuild adapter are on npm; the Angular adapter isn't yet, so an Angular build has to stay on [v4](/docs/v4/angular-adapter/). You can already upgrade the orchestrator in any host. Hit a snag migrating? Report it in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
 
 ## <a id="checklist"></a> What applies to you
 
@@ -16,6 +16,7 @@ This page takes you from v4 (core 4.14, Orchestrator 4.12) to the v5 preview. Up
 | A Node.js host (SSR) | The same, on Node.js 22 or newer. Do you pass `hostInstances`? See [`hostInstances`](#host-instances). |
 | A remote on v4 | Nothing, until its hosts run Orchestrator 5. Then [upgrade the remote](#remotes). |
 | A `federation.config` | [For app authors](#app-authors): most configs need a few edits. |
+| A build with the esbuild adapter | [Upgrade the remote](#remotes), and check the [adapter's own changes](https://github.com/native-federation/esbuild-adapter/tree/v5.0.0-next.0#migrating-from-v4). |
 | A build adapter or a build script of your own | [For adapter authors](#adapter-authors). |
 
 If a v5 build throws an error that links to this page, you can also start there: the link opens the section with the replacement.
@@ -112,11 +113,13 @@ Only packages that the host's `remoteEntry.json` lists as shared singletons are 
 Start when every host that loads the remote runs Orchestrator 5. Then upgrade the remotes in any order; v4 and v5 remotes share packages with each other.
 
 1. **Check the preconditions** under [Before you start](#before-you-start).
-2. **Install v5** and update your [build script](#adapter-authors):
+2. **Install v5.** With the esbuild adapter:
 
    ```bash
-   npm install -E @softarc/native-federation@5.0.0-next.7 @softarc/native-federation-typescript-analyzer@5.0.0-next.7
+   npm install -D -E @softarc/native-federation@5.0.0-next.7 @softarc/native-federation-esbuild@5.0.0-next.0
    ```
+
+   Then check the [adapter's own changes](https://github.com/native-federation/esbuild-adapter/tree/v5.0.0-next.0#migrating-from-v4): it dropped a few options, the React preset and the skip lists. Do you call `federationBuilder` yourself, or use an adapter of your own? See [For adapter authors](#adapter-authors).
 
 3. **Update the config**, see [For app authors](#app-authors).
 4. **Build it, and fix what the build reports.** v5 checks more than v4: [imports](#strict-imports), [option names](#other-config) and [versions](#version).

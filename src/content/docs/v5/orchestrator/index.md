@@ -5,7 +5,7 @@
 <a id="preview-status"></a>
 
 > [!WARNING]
-> Orchestrator v5 (`5.0.0-next.4`) is a preview, together with [core](../core/index.md). No v5 adapter is published yet; until then, use [v4](/docs/v4/orchestrator/) for your apps.
+> Orchestrator v5 (`5.0.0-next.4`) is a preview, together with [core](../core/index.md) and the esbuild adapter. The v5 Angular adapter isn't published yet. Keep using [v4](/docs/v4/orchestrator/) for your production apps.
 >
 > Tried it? Share your feedback in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
 

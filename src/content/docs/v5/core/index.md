@@ -5,7 +5,7 @@
 <a id="preview-status"></a>
 
 > [!WARNING]
-> v5 is a preview: core and its TypeScript analyzer (`5.0.0-next.7`) and the [Orchestrator](../orchestrator/index.md) (`5.0.0-next.4`) are on npm. No v5 adapter (Angular, esbuild) is published yet, so keep using [v4](/docs/v4/core/) for your apps. Pin the exact versions, without `^`, `~` or the `next` tag: a later prerelease may still change the contract.
+> v5 is a preview: core (`5.0.0-next.7`), the [esbuild adapter](https://github.com/native-federation/esbuild-adapter/tree/v5.0.0-next.0#readme) (`5.0.0-next.0`) and the [Orchestrator](../orchestrator/index.md) (`5.0.0-next.4`) are on npm. The Angular adapter isn't yet. Keep using [v4](/docs/v4/core/) for your production apps. Pin the exact versions, without `^`, `~` or the `next` tag: a later prerelease may still change the contract.
 >
 > Tried it? Share your feedback in the [v5 discussion](https://github.com/orgs/native-federation/discussions/261).
 

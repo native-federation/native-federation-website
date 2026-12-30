@@ -36,9 +36,9 @@ Read only what your task needs. For any other task, choose a page by its descrip
 - **Something fails:** look up the error text or symptom in [Troubleshooting]({faq}).`,
 	v5: `## Where to start
 
-No v5 adapter is published yet, so a v5 build needs a small build script of its own.
+The esbuild adapter is the only one published for v5 so far. Angular builds have to stay on v4.
 
-- **Try v5:** [Getting Started]({core/getting-started}) has a complete remote, build script and HTML host to copy.
+- **Try v5:** [Getting Started]({core/getting-started}) builds a remote with the esbuild adapter and loads it in an HTML page.
 - **Load v5 remotes, or v4 and v5 remotes together, in a host:** [Orchestrator]({orchestrator/getting-started}).
 - **Move an existing project:** [Migration from v4]({migration}). Upgrade hosts before remotes.
 - **Write an adapter:** [Build Adapters]({core/build-adapters}).`,
@@ -162,7 +162,7 @@ const VERSION_DESCRIPTIONS: Partial<Record<Version, Record<string, string>>> = {
 		core: 'preview status, why v5, and what the core package does',
 		'orchestrator/getting-started':
 			'load v5 and v4 remotes in a host: which quickstart file to use, `initFederation` and `loadRemoteModule`',
-		'core/getting-started': 'try v5 end to end: a remote, a small esbuild adapter, the build script and a plain HTML host',
+		'core/getting-started': 'try v5 end to end: a remote, a build script with the esbuild adapter and a plain HTML host',
 		'core/configuration': 'every top-level field on `withNativeFederation`',
 		'core/sharing': '`fromPackageJson`, per-package options, custom entries, pools, chunks and preloading',
 		'core/shared-mappings': 'sharing monorepo libraries: `fromTsConfig`, mapping packages, versions and the hand-written `sharedMappings` object',
